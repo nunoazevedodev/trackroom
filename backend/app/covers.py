@@ -41,6 +41,7 @@ NOT_ORIGINAL = re.compile(
 _PAREN = re.compile(r"\s*[\(\[][^)\]]*[\)\]]")
 _busy: set[str] = set()
 _busy_lock = threading.Lock()
+_again: set[str] = set()
 
 
 def cover_path(song_id: str) -> Path:
@@ -136,6 +137,21 @@ def pick_itunes(results: list[dict], title: str, artist: str, album: str | None 
     return min(cands, key=lambda r: (r.get("releaseDate", "9999"), " - single" in r.get("collectionName", "").lower()))
 
 
+_JUNK = re.compile(r"\b(official|video|audio|lyrics?|hd|hq|1080p|720p|4k|remaster(ed)?|clipe|legendado)\b", re.I)
+
+
+def guess_from_filename(name: str) -> tuple[str, str] | None:
+    """'Artist - Title - uploader (1080p HQ).mp3' -> ('Artist', 'Title'), or None."""
+    stem = Path(name).stem
+    stem = re.sub(r"\s*\(\d+\)$", "", stem)  # "(1)" duplicates from downloads
+    parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", stem) if p.strip()]
+    if len(parts) < 2:
+        return None
+    artist = parts[0]
+    title = _JUNK.sub("", _PAREN.sub("", parts[1])).strip(" -_")
+    return (artist, title) if artist and title else None
+
+
 def _get(url: str, timeout: int = 20) -> bytes | None:
     for attempt in range(3):
         try:
@@ -198,6 +214,18 @@ def ensure(song_id: str, force: bool = False) -> str:
     has = cover_path(song_id).exists()
     if has and not force and (meta.get("source") == "user" or (meta.get("key") == key and meta.get("source") == "itunes")):
         return "kept"
+    if not song["artist"]:
+        guess = guess_from_filename(song.get("original_name") or "")
+        if guess:
+            artist, title = guess
+            if fetch_itunes(title, artist, None):  # only trust the guess if the catalog confirms it
+                fields = {"artist": artist}
+                if song["title"] == Path(song["original_name"]).stem:
+                    fields["title"] = title
+                db.update_song(song_id, **fields)
+                storage.write_meta(song_id)
+                song = db.get_song(song_id)
+                key = "|".join((song["title"] or "", song["artist"] or "", song["album"] or "")).lower()
     if song["artist"]:
         found = fetch_itunes(song["title"], song["artist"], song["album"])
         if found:
@@ -205,7 +233,9 @@ def ensure(song_id: str, force: bool = False) -> str:
             _write(song_id, img, "itunes", key, album_name)
             # Fill in / correct the album when it is missing or not the original record.
             clean = _PAREN.sub("", album_name).replace(" - EP", "").replace(" - Single", "").strip()
-            if clean and (not song["album"] or NOT_ORIGINAL.search(song["album"])):
+            # pick_itunes keeps the user's album when the catalog has it, so a different
+            # name here means the stored album is wrong (live/bootleg/compilation) or empty.
+            if clean and _norm(clean) != _norm(song["album"] or ""):
                 db.update_song(song_id, album=clean)
                 storage.write_meta(song_id)
                 key = "|".join((song["title"] or "", song["artist"] or "", clean)).lower()
@@ -233,19 +263,28 @@ def ensure(song_id: str, force: bool = False) -> str:
 
 
 def ensure_async(song_id: str, force: bool = False) -> None:
-    """Run `ensure` in the background (network lookups can take seconds)."""
+    """Run `ensure` in the background (network lookups can take seconds).
+
+    If a lookup for this song is already running (e.g. started at upload, before
+    the Pesquisar import filled in the artist), it runs once more when it ends,
+    so the newest title/artist/album are always used."""
     with _busy_lock:
         if song_id in _busy:
+            _again.add(song_id)
             return
         _busy.add(song_id)
 
     def job() -> None:
-        try:
-            ensure(song_id, force)
-        except Exception:  # never let a cover failure affect the app
-            log.exception("cover lookup failed for %s", song_id)
-        finally:
+        while True:
+            try:
+                ensure(song_id, force)
+            except Exception:  # never let a cover failure affect the app
+                log.exception("cover lookup failed for %s", song_id)
             with _busy_lock:
+                if song_id in _again:
+                    _again.discard(song_id)
+                    continue
                 _busy.discard(song_id)
+                return
 
     threading.Thread(target=job, daemon=True).start()

@@ -75,3 +75,31 @@ def test_pick_itunes_respects_users_album_and_skips_covers():
     two = [_r("Rooster", "Dirt (Remastered)", "1992-09-29"), _r("Rooster", "Jar of Flies - EP", "1994-01-25")]
     assert covers.pick_itunes(two, "Rooster", "Alice in Chains", "Jar of Flies - EP")["collectionName"] == "Jar of Flies - EP"
     assert covers.pick_itunes(two, "Nope", "Alice in Chains") is None
+
+
+def test_guess_from_filename():
+    g = covers.guess_from_filename
+    assert g("Stone Temple Pilots - Plush - BTLoffical.mp3") == ("Stone Temple Pilots", "Plush")
+    assert g("Alice In Chains - It Ain't Like That (1080p HQ) - Eduardo Vieira (1).mp3") == ("Alice In Chains", "It Ain't Like That")
+    assert g("Iron Maiden - The Wicker Man (Official Video) - Iron Maiden.mp3") == ("Iron Maiden", "The Wicker Man")
+    assert g("minha gravacao.wav") is None
+
+
+def test_lookup_reruns_when_names_change_mid_lookup(monkeypatch):
+    import threading, time
+    calls, gate = [], threading.Event()
+
+    def fake(song_id, force=False):
+        calls.append(song_id)
+        if len(calls) == 1:
+            gate.wait(2)  # first lookup still running when the artist is filled in
+
+    monkeypatch.setattr(covers, "ensure", fake)
+    covers.ensure_async("x")
+    covers.ensure_async("x")  # the PATCH from the Pesquisar import
+    gate.set()
+    for _ in range(50):
+        if len(calls) == 2 and "x" not in covers._busy:
+            break
+        time.sleep(0.02)
+    assert calls == ["x", "x"]
