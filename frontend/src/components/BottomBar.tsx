@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { confidenceLabel, formatSemitones, formatTime, transposeKey } from "../labels";
 import type { Song } from "../types";
 import { Cover, Icon, Popover, Slider } from "./ui";
@@ -16,9 +16,6 @@ interface Props {
   loopEnabled: boolean;
   canLoop: boolean;
   onToggleLoop: () => void;
-  /** Saved sections UI, shown in a popover next to the loop button. */
-  loopsPanel: ReactNode;
-  loopCount: number;
   // speed & key
   speed: number;
   transpose: number;
@@ -84,13 +81,6 @@ export default function BottomBar(p: Props) {
           >
             <Icon name="loop" />
           </button>
-          <Popover width={320} align="left" trigger={(open, toggle) => (
-            <button className={`skip trechos-btn ${open ? "active" : ""}`} title="Trechos salvos" onClick={toggle}>
-              Trechos{p.loopCount > 0 && <span className="muted"> {p.loopCount}</span>}
-            </button>
-          )}>
-            <div className="pop-panel">{p.loopsPanel}</div>
-          </Popover>
         </div>
         <div className="bb-progress">
           <span>{formatTime(p.time)}</span>

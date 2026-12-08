@@ -3,10 +3,9 @@ import { api } from "../api";
 import { MultitrackEngine } from "../audio/MultitrackEngine";
 import { Metronome } from "../audio/Metronome";
 import { formatTime, orderStems } from "../labels";
-import type { Folder, Loop, MixerState, Peaks, Song, SystemInfo } from "../types";
+import type { Folder, MixerState, Peaks, Song, SystemInfo } from "../types";
 import BottomBar from "./BottomBar";
 import ChannelStrip from "./ChannelStrip";
-import LoopsPanel from "./LoopsPanel";
 import SeparationPanel from "./SeparationPanel";
 import SongHeader from "./SongHeader";
 import Timeline, { type Range } from "./Timeline";
@@ -65,9 +64,7 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
   const [metroOn, setMetroOn] = useState(false);
   const metroSync = state.metronome_sync ?? true;
   const [peaks, setPeaks] = useState<Record<string, Peaks | undefined>>({});
-  const [loops, setLoops] = useState<Loop[]>([]);
   const [selection, setSelection] = useState<Range | null>(null);
-  const [loopName, setLoopName] = useState<string | null>(null);
   const [stripWidth, setStripWidth] = usePanelSize("tr.stripWidth", 230);
 
   // --- persistence (debounced) ---
@@ -103,7 +100,6 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
         .then((pk) => setPeaks((prev) => ({ ...prev, [s]: pk })))
         .catch(() => undefined); // the timeline simply shows an empty lane
     }
-    api.loops(song.id).then(setLoops).catch(() => undefined);
     engine
       .load(song.stems.map((s) => ({ name: s, url: api.stemUrl(song, s) })), setLoading, ctrl.signal)
       .then(() => {
@@ -265,24 +261,6 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
     if (currentLoop) applyLoop(null, !state.loop_enabled);
   };
 
-  const saveSelection = async () => {
-    if (!selection) return;
-    try {
-      const created = await api.createLoop(song.id, { name: loopName?.trim() || `Trecho ${loops.length + 1}`, start: selection.start, end: selection.end });
-      setLoops([...loops, created].sort((a, b) => a.start - b.start));
-      setLoopName(null);
-    } catch (e) {
-      alert((e as Error).message);
-    }
-  };
-
-  const playLoop = async (l: Loop) => {
-    applyLoop({ start: l.start, end: l.end }, true);
-    seek(l.start);
-    const e = engineRef.current;
-    if (e && !e.isPlaying) await togglePlay();
-  };
-
   // Keyboard: space = play/pause, ←/→ = ±5 s, L = loop
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -380,7 +358,7 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
               onSelection={setSelection}
               loop={currentLoop}
               loopEnabled={state.loop_enabled}
-              savedLoops={loops}
+              savedLoops={[]}
               position={time}
               onSeek={seek}
               stripWidth={stripWidth}
@@ -407,15 +385,6 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
                   Seleção {formatTime(selection.start)}–{formatTime(selection.end)} ({(selection.end - selection.start).toFixed(1)} s)
                 </span>
                 <button className="primary" onClick={() => applyLoop(selection, true)}>Repetir</button>
-                {loopName === null ? (
-                  <button onClick={() => setLoopName("")}>Salvar trecho…</button>
-                ) : (
-                  <form className="row" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); void saveSelection(); }}>
-                    <input autoFocus placeholder={`Trecho ${loops.length + 1}`} value={loopName} maxLength={100}
-                      onChange={(e) => setLoopName(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setLoopName(null)} />
-                    <button type="submit" className="primary">Salvar</button>
-                  </form>
-                )}
                 <button className="ghost" title="Limpar seleção" onClick={() => setSelection(null)}><Icon name="close" size={12} /></button>
               </div>
             )}
@@ -435,19 +404,6 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
         loopEnabled={state.loop_enabled}
         canLoop={!!selection || !!currentLoop}
         onToggleLoop={toggleLoop}
-        loopCount={loops.length}
-        loopsPanel={
-          <LoopsPanel
-            songId={song.id}
-            loops={loops}
-            setLoops={setLoops}
-            selection={selection}
-            loopEnabled={state.loop_enabled}
-            currentLoop={currentLoop}
-            onLoopSelection={() => selection && applyLoop(selection, true)}
-            onPlay={playLoop}
-          />
-        }
         speed={state.speed}
         transpose={state.transpose}
         onSpeedPitch={setSpeedPitch}

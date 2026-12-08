@@ -269,7 +269,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .bottombar {
   height: var(--bottom-h); flex-shrink: 0; border-top: 1px solid var(--line); background: var(--surface-1);
   display: grid; grid-template-columns: minmax(180px, 1fr) minmax(360px, 1.3fr) minmax(260px, 1fr);
-  align-items: center; gap: 16px; padding: 0 14px;
+  align-items: center; gap: 16px; padding: 0 40px 0 14px; /* breathing room after the volume slider */
 }
 .bb-song { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bb-art { border-radius: var(--radius); }
@@ -285,7 +285,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .bb-transport .toggle.active { color: var(--mute); background: rgba(255, 255, 255, .12); }
 .bb-progress { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bb-progress input { flex: 1; }
-.bb-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* Right controls sit on the same line as the play button (transport row = 36 px, 8 px from the top). */
+.bb-right { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: start; height: 36px; margin-top: 8px; }
 .pill {
   display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; font-size: 12px;
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--text-2); white-space: nowrap;
@@ -402,7 +403,6 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .pop-analysis { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .pop-panel { display: flex; flex-direction: column; gap: 14px; max-height: 420px; overflow: auto; }
 .pop-section { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; display: flex; flex-direction: column; gap: 12px; max-height: 360px; overflow: auto; }
-.bb-transport .trechos-btn { width: auto; padding: 0 8px; font-size: 12px; }
 
 /* ---- album covers ---- */
 .cover { display: grid; place-items: center; flex-shrink: 0; overflow: hidden; border-radius: 5px; background: var(--surface-3); color: var(--muted); }
