@@ -268,8 +268,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 /* ---------------------------------------------------------------- bottom bar */
 .bottombar {
   height: var(--bottom-h); flex-shrink: 0; border-top: 1px solid var(--line); background: var(--surface-1);
-  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(360px, 1.3fr) minmax(260px, 1fr);
-  align-items: center; gap: 16px; padding: 0 40px 0 14px; /* breathing room after the volume slider */
+  display: grid; grid-template-columns: minmax(150px, 1fr) minmax(280px, 1.4fr) auto; /* right column = its content, never overflows */
+  align-items: center; gap: 16px; padding: 0 56px 0 14px; /* breathing room after the volume slider */
 }
 .bb-song { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bb-art { border-radius: var(--radius); }
@@ -286,7 +286,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .bb-progress { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bb-progress input { flex: 1; }
 /* Right controls sit on the same line as the play button (transport row = 36 px, 8 px from the top). */
-.bb-right { display: flex; align-items: center; justify-content: center; gap: 6px; align-self: start; height: 36px; margin-top: 8px; }
+.bb-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; align-self: start; height: 36px; margin-top: 8px; }
 .pill {
   display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; font-size: 12px;
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--text-2); white-space: nowrap;
@@ -296,7 +296,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .pill.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 .pill .k { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
 .pill.on .k { color: var(--accent-ink); }
-.bb-volume { display: flex; align-items: center; gap: 6px; width: 110px; color: var(--muted); }
+.bb-volume { display: flex; align-items: center; gap: 6px; width: 100px; color: var(--muted); }
 .bb-volume input { flex: 1; }
 
 /* popovers (opened from the bottom bar) */
