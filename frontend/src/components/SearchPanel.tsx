@@ -141,6 +141,7 @@ export default function SearchPanel({ library, onOpenSong, onImport }: Props) {
                     ) : (
                       <>
                         <button className="small-btn primary" onClick={() => onImport(preset, "audio")}>Importar áudio e separar com IA</button>
+                        <button className="small-btn" onClick={() => onImport(preset, "youtube")}>Importar de um link do YouTube</button>
                         <button className="small-btn" onClick={() => setOpen(open === r.id ? null : r.id)}>
                           {open === r.id ? "Fechar" : "Procurar multitrack"}
                         </button>

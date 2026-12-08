@@ -94,6 +94,8 @@ export const api = {
     form.append("file", file);
     return req<Song>(`/api/songs/${id}/cover`, { method: "POST", body: form });
   },
+  importYouTube: (body: { url: string; title?: string; artist?: string; model: string }) =>
+    req<{ duplicate: boolean; song: Song }>("/api/import/youtube", json("POST", body)),
   remove: (id: string) => req<void>(`/api/songs/${id}`, { method: "DELETE" }),
   peaks: async (s: Song, stem: string, signal?: AbortSignal): Promise<Peaks> => {
     const res = await fetch(`/api/songs/${s.id}/peaks/${stem}`, { signal });

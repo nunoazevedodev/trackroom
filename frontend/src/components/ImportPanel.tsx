@@ -3,7 +3,7 @@ import { api } from "../api";
 import type { PresetMeta, Song, SystemInfo } from "../types";
 import MultitrackImport from "./MultitrackImport";
 
-export type ImportTab = "audio" | "multitrack";
+export type ImportTab = "audio" | "youtube" | "multitrack";
 
 interface Props {
   system: SystemInfo | null;
@@ -21,6 +21,28 @@ export default function ImportPanel({ system, onImported, preset = null, initial
   const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
   const [messages, setMessages] = useState<{ text: string; kind: "error" | "info" }[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const [yt, setYt] = useState({ title: preset?.title ?? "", artist: preset?.artist ?? "", url: "" });
+  const [ytBusy, setYtBusy] = useState(false);
+
+  const importYouTube = async () => {
+    if (!yt.url.trim()) return setMessages([{ kind: "error", text: "Cole o link do vídeo do YouTube." }]);
+    setYtBusy(true);
+    setMessages([]);
+    try {
+      const res = await api.importYouTube({ url: yt.url.trim(), title: yt.title.trim() || undefined, artist: yt.artist.trim() || undefined, model: chosenModel });
+      if (res.duplicate) setMessages([{ kind: "info", text: `Esse áudio já está na biblioteca como "${res.song.title}". Abrindo o projeto existente.` }]);
+      else if (preset?.album) {
+        const patched = await api.updateSong(res.song.id, { album: preset.album }).catch(() => null);
+        if (patched) res.song = patched;
+      }
+      setYt({ title: "", artist: "", url: "" });
+      onImported(res.song);
+    } catch (e) {
+      setMessages([{ kind: "error", text: (e as Error).message }]);
+    } finally {
+      setYtBusy(false);
+    }
+  };
 
   const exts = system?.accepted_extensions ?? [];
   const chosenModel = model && system?.models[model] ? model : system?.default_model ?? "htdemucs_ft";
@@ -63,6 +85,7 @@ export default function ImportPanel({ system, onImported, preset = null, initial
       )}
       <div className="tabs">
         <button className={tab === "audio" ? "active" : ""} onClick={() => setTab("audio")}>Áudio → separar com IA</button>
+        <button className={tab === "youtube" ? "active" : ""} onClick={() => setTab("youtube")}>Link do YouTube</button>
         <button className={tab === "multitrack" ? "active" : ""} onClick={() => setTab("multitrack")}>Multitrack (faixas já separadas)</button>
       </div>
       {tab === "multitrack" ? (
@@ -76,6 +99,26 @@ export default function ImportPanel({ system, onImported, preset = null, initial
         />
       ) : (
       <>
+      {tab === "youtube" ? (
+        <form className="yt-form" onSubmit={(e) => { e.preventDefault(); void importYouTube(); }}>
+          <label><span>Música</span>
+            <input value={yt.title} maxLength={200} placeholder="ex.: Plush" disabled={ytBusy} onChange={(e) => setYt({ ...yt, title: e.target.value })} />
+          </label>
+          <label><span>Banda / artista</span>
+            <input value={yt.artist} maxLength={200} placeholder="ex.: Stone Temple Pilots" disabled={ytBusy} onChange={(e) => setYt({ ...yt, artist: e.target.value })} />
+          </label>
+          <label className="full"><span>Link do YouTube</span>
+            <input value={yt.url} maxLength={500} placeholder="https://www.youtube.com/watch?v=…" disabled={ytBusy} autoFocus
+              onChange={(e) => setYt({ ...yt, url: e.target.value })} />
+          </label>
+          <div className="full row">
+            <button type="submit" className="primary" disabled={ytBusy || !yt.url.trim()}>{ytBusy ? "Baixando o áudio…" : "Baixar e separar"}</button>
+            <span className="muted small">
+              {ytBusy ? "Costuma levar poucos segundos; a separação começa logo em seguida." : "Baixa só o áudio do vídeo e já começa a separação. A capa vem pelo nome da música e da banda."}
+            </span>
+          </div>
+        </form>
+      ) : (
       <div
         className={`dropzone ${drag ? "drag" : ""}`}
         onDragOver={(e) => {
@@ -113,6 +156,7 @@ export default function ImportPanel({ system, onImported, preset = null, initial
           }}
         />
       </div>
+      )}
 
       {system && (
         <fieldset className="models">

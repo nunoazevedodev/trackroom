@@ -411,3 +411,9 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .cover-tools { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
 .cover-tools .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .file-btn { cursor: pointer; display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+
+/* ---- import from a YouTube link ---- */
+.yt-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.yt-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.yt-form .full { grid-column: 1 / -1; }
+.yt-form .row { display: flex; align-items: center; gap: 12px; }

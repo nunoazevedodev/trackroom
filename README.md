@@ -247,3 +247,16 @@ Cada música ganha a capa do **disco original** automaticamente (`backend/app/co
 Busca ao importar, ao corrigir título/artista/álbum, e ao iniciar o servidor para músicas sem capa. No lápis ao lado do
 título: "Buscar capa" (de novo) ou "Escolher imagem…" (sua própria imagem, que não é trocada automaticamente).
 Arquivo: `data/songs/<id>/cover.jpg`. Testes: backend 55 passaram.
+
+## Importar de um link do YouTube
+
+Em **Importar → Link do YouTube**: informe a música e a banda, cole o link do vídeo e clique em **Baixar e separar**.
+O app baixa só o áudio (com [yt-dlp](https://github.com/yt-dlp/yt-dlp), melhor qualidade disponível, sem reconverter)
+e coloca na fila de separação como um arquivo importado; a capa vem pelo nome da música e da banda.
+Também aparece nos resultados da aba Pesquisar ("Importar de um link do YouTube"), já com os nomes preenchidos.
+
+- Aceita só vídeos únicos de youtube.com / youtu.be / music.youtube.com (não playlists, canais ou outros sites).
+- Vídeos privados, com restrição de idade ou com mais de 1 hora são recusados com uma mensagem.
+- Use apenas para músicas que você tem o direito de usar (os Termos do YouTube restringem downloads).
+- Se um dia o YouTube mudar e o download parar de funcionar, atualize o yt-dlp: na pasta `backend`,
+  `uv lock --upgrade-package yt-dlp` e depois `uv sync`.

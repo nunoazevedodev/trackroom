@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import audio_io, config, covers, db, multitrack, musicbrainz, providers, settings, storage, waveform
+from . import audio_io, config, covers, db, youtube, multitrack, musicbrainz, providers, settings, storage, waveform
 from .worker import Worker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -241,6 +241,17 @@ async def import_song(file: UploadFile = File(...), model: str = Form(config.DEF
         if size == 0:
             raise HTTPException(400, "Arquivo vazio.")
         digest = sha.hexdigest()
+    except BaseException:
+        storage.remove(song_id)
+        raise
+    return _register(song_id, dst, name, digest, size, model)
+
+
+def _register(song_id: str, dst: Path, name: str, digest: str, size: int, model: str,
+              title: str | None = None, artist: str | None = None) -> dict:
+    """Validate a file already saved in the song folder and queue it for separation.
+    Removes the folder on any error or when the same audio is already in the library."""
+    try:
         existing = db.get_by_hash(digest)
         if existing:
             storage.remove(song_id)
@@ -260,14 +271,50 @@ async def import_song(file: UploadFile = File(...), model: str = Form(config.DEF
         raise
 
     db.insert_song(
-        id=song_id, title=Path(name).stem, original_name=name, original_file=dst.name,
+        id=song_id, title=(title or Path(name).stem)[:200], original_name=name, original_file=dst.name,
         file_hash=digest, file_size=size, status="queued", progress=0, model=model,
         duration=info["duration"], sample_rate=config.PROC_SAMPLE_RATE, stems=[],
     )
+    if artist:
+        db.update_song(song_id, artist=artist[:200])
     storage.write_meta(song_id)
     worker.enqueue(song_id)
     covers.ensure_async(song_id)
     return {"duplicate": False, "song": _public(_get(song_id))}
+
+
+class YouTubeImport(BaseModel):
+    url: str = Field(min_length=5, max_length=500)
+    title: str | None = Field(None, max_length=200)
+    artist: str | None = Field(None, max_length=200)
+    model: str = config.DEFAULT_MODEL
+
+
+@app.post("/api/import/youtube", status_code=201)
+def import_youtube(body: YouTubeImport) -> dict:
+    """Download the audio of a YouTube video and queue it like an uploaded file."""
+    if body.model not in config.MODELS:
+        raise HTTPException(400, f"Modelo desconhecido: {body.model}")
+    try:
+        youtube.video_id(body.url)
+    except youtube.YouTubeError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    song_id = uuid.uuid4().hex[:12]
+    sdir = storage.song_dir(song_id)
+    sdir.mkdir(parents=True)
+    try:
+        path, info = youtube.download(body.url, sdir)
+        data = path.read_bytes()
+    except youtube.YouTubeError as exc:
+        storage.remove(song_id)
+        raise HTTPException(422, str(exc)) from exc
+    except BaseException:
+        storage.remove(song_id)
+        raise
+    title = (body.title or "").strip() or info.get("track") or info.get("title") or "YouTube"
+    artist = (body.artist or "").strip() or info.get("artist") or None
+    name = f"{info.get('title') or title} [YouTube {info.get('id', '')}]{path.suffix}"
+    return _register(song_id, path, name, hashlib.sha256(data).hexdigest(), len(data), body.model, title, artist)
 
 
 class SongPatch(BaseModel):
