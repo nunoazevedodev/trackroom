@@ -59,12 +59,17 @@ def parse(payload: dict) -> list[dict]:
             for c in rec.get("artist-credit", [])
         )
         releases = rec.get("releases") or []
-        # Prefer an official album over compilations/singles when available.
-        rel = next(
-            (r for r in releases if (r.get("release-group") or {}).get("primary-type") == "Album"
-             and r.get("status") == "Official"),
-            releases[0] if releases else {},
-        )
+        # Prefer the original studio album: official, type Album, no secondary type
+        # (Live, Compilation, Soundtrack…), earliest date.
+        def rank(r: dict) -> tuple:
+            rg = r.get("release-group") or {}
+            return (
+                0 if r.get("status") == "Official" else 1,
+                0 if rg.get("primary-type") == "Album" else 1 if rg.get("primary-type") in ("EP", "Single") else 2,
+                1 if rg.get("secondary-types") else 0,
+                r.get("date") or "9999",
+            )
+        rel = min(releases, key=rank) if releases else {}
         key = (rec.get("title", "").lower(), artist.lower(), (rel.get("title") or "").lower())
         if key in seen:
             continue

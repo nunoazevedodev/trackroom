@@ -1,10 +1,13 @@
 """Album cover for each song.
 
-Order of sources:
-1. the picture embedded in the imported file (ID3/MP4/FLAC tags) — offline;
-2. the Cover Art Archive (coverartarchive.org, linked to MusicBrainz), looked up by
-   the song's title / artist / album. Needs the MusicBrainz contact (Pesquisar tab)
-   and internet; nothing else is sent besides those search terms.
+Order of sources (when the song has an artist):
+1. the iTunes Search API (Apple, free, no account): the song's *original studio
+   album* — live albums, compilations, covers and tributes are skipped and the
+   earliest release wins. Only "artist title" is sent.
+2. the Cover Art Archive (coverartarchive.org, via MusicBrainz) as a fallback
+   (needs the MusicBrainz contact from the Pesquisar tab);
+3. the picture embedded in the file — last, because files ripped from videos
+   often embed a video thumbnail instead of the album cover.
 
 The image is saved as `cover.jpg` in the song folder, with `cover.json` noting
 where it came from and for which title/artist/album it was looked up, so an
@@ -13,6 +16,8 @@ online cover is refreshed when the user corrects those fields.
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 import logging
 import subprocess
 import threading
@@ -28,6 +33,12 @@ log = logging.getLogger("trackroom.covers")
 COVER = "cover.jpg"
 META = "cover.json"
 CAA = "https://coverartarchive.org/release-group/{id}/front-250"
+ITUNES = "https://itunes.apple.com/search"
+# Albums that are not the song's original record.
+NOT_ORIGINAL = re.compile(
+    r"\b(live|ao vivo|en vivo|unplugged|greatest|hits|best of|the best|essential|collection|anthology|"
+    r"compilation|karaoke|tribute|instrumental|cover|covers|remix|remixes|playlist|now that|lullaby|piano)\b", re.I)
+_PAREN = re.compile(r"\s*[\(\[][^)\]]*[\)\]]")
 _busy: set[str] = set()
 _busy_lock = threading.Lock()
 
@@ -49,12 +60,14 @@ def _meta(song_id: str) -> dict:
         return {}
 
 
-def _write(song_id: str, data: bytes, source: str, key: str) -> None:
+def _write(song_id: str, data: bytes, source: str, key: str, album: str | None = None) -> None:
     d = storage.song_dir(song_id)
+    if db.get_song(song_id) is None or not d.exists():
+        return  # deleted while the lookup was running: don't recreate its folder
     tmp = d / (COVER + ".tmp")
     tmp.write_bytes(data)
     tmp.replace(d / COVER)
-    (d / META).write_text(json.dumps({"source": source, "key": key}), encoding="utf-8")
+    (d / META).write_text(json.dumps({"source": source, "key": key, "album": album}), encoding="utf-8")
 
 
 def extract_embedded(src: Path) -> bytes | None:
@@ -90,6 +103,71 @@ def _release_group(title: str, artist: str, album: str | None) -> str | None:
     return best[1] if best else None
 
 
+def _norm(text: str) -> str:
+    """Compare titles loosely: no accents, curly quotes, (Remastered) tags or punctuation."""
+    t = re.sub(r"['’`´]", "", _PAREN.sub("", text or ""))  # Ain’t == Ain't == Aint
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+    t = re.sub(r"\s+-\s+.*(remaster|version|mix|edit|live).*$", "", t)
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
+def pick_itunes(results: list[dict], title: str, artist: str, album: str | None = None) -> dict | None:
+    """Best iTunes track for the song's original album (pure, for tests)."""
+    want_t, want_a, want_al = _norm(title), _norm(artist), _norm(album or "")
+    cands = []
+    for r in results:
+        if r.get("wrapperType") != "track" or r.get("kind") not in (None, "song"):
+            continue
+        if _norm(r.get("artistName", "")) != want_a or _norm(r.get("trackName", "")) != want_t:
+            continue
+        coll = r.get("collectionName") or ""
+        if NOT_ORIGINAL.search(coll) or r.get("collectionArtistName", "").lower() == "various artists":
+            continue
+        if not r.get("artworkUrl100"):
+            continue
+        cands.append(r)
+    if not cands:
+        return None
+    if want_al:  # the user's album wins when it is in the list
+        same = [r for r in cands if _norm(r.get("collectionName", "")) == want_al]
+        if same:
+            cands = same
+    # Original release = earliest; at equal dates prefer plain album over singles/EPs.
+    return min(cands, key=lambda r: (r.get("releaseDate", "9999"), " - single" in r.get("collectionName", "").lower()))
+
+
+def _get(url: str, timeout: int = 20) -> bytes | None:
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "TRACK-ROOM/1.0"}), timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 403, 404):
+                return None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            pass
+        time.sleep(2 * (attempt + 1))
+    return None
+
+
+def fetch_itunes(title: str, artist: str, album: str | None) -> tuple[bytes, str] | None:
+    """(image, album name) from the iTunes catalog, or None."""
+    term = f"{artist} {_PAREN.sub('', title)}".replace("’", "'")
+    raw = _get(f"{ITUNES}?{urllib.parse.urlencode({'term': term, 'entity': 'song', 'limit': 50})}")
+    if not raw:
+        return None
+    try:
+        results = json.loads(raw.decode("utf-8")).get("results", [])
+    except ValueError:
+        return None
+    best = pick_itunes(results, title, artist, album)
+    if not best:
+        return None
+    url = best["artworkUrl100"].replace("100x100bb", "600x600bb")
+    img = _get(url)
+    return (img, best.get("collectionName", "")) if img and len(img) > 1000 else None
+
+
 def fetch_online(title: str, artist: str, album: str | None) -> bytes | None:
     rgid = _release_group(title, artist, album)
     if not rgid:
@@ -118,27 +196,39 @@ def ensure(song_id: str, force: bool = False) -> str:
     key = "|".join((song["title"] or "", song["artist"] or "", song["album"] or "")).lower()
     meta = _meta(song_id)
     has = cover_path(song_id).exists()
-    if has and not force and (meta.get("source") in ("embedded", "user") or meta.get("key") == key):
+    if has and not force and (meta.get("source") == "user" or (meta.get("key") == key and meta.get("source") == "itunes")):
         return "kept"
-    if meta.get("source") != "embedded" or not has:
-        original = storage.song_dir(song_id) / song["original_file"] if song.get("original_file") else None
-        if original and original.exists():
-            img = extract_embedded(original)
-            if img:
-                _write(song_id, img, "embedded", key)
-                return "embedded"
-    if song["artist"] and settings.load()["musicbrainz_contact"].strip():
-        img = None
-        for attempt in range(3):
-            try:
-                img = fetch_online(song["title"], song["artist"], song["album"])
-                break
-            except musicbrainz.SearchUnavailable as exc:  # rate limit / offline: retry a bit later
-                log.info("cover lookup for %s failed (%s), attempt %d", song_id, exc, attempt + 1)
-                time.sleep(3 * (attempt + 1))
-        if img:
-            _write(song_id, img, "online", key)
+    if song["artist"]:
+        found = fetch_itunes(song["title"], song["artist"], song["album"])
+        if found:
+            img, album_name = found
+            _write(song_id, img, "itunes", key, album_name)
+            # Fill in / correct the album when it is missing or not the original record.
+            clean = _PAREN.sub("", album_name).replace(" - EP", "").replace(" - Single", "").strip()
+            if clean and (not song["album"] or NOT_ORIGINAL.search(song["album"])):
+                db.update_song(song_id, album=clean)
+                storage.write_meta(song_id)
+                key = "|".join((song["title"] or "", song["artist"] or "", clean)).lower()
+                _write(song_id, img, "itunes", key, album_name)
             return "online"
+        if settings.load()["musicbrainz_contact"].strip():
+            img = None
+            for attempt in range(3):
+                try:
+                    img = fetch_online(song["title"], song["artist"], song["album"])
+                    break
+                except musicbrainz.SearchUnavailable as exc:  # rate limit / offline: retry a bit later
+                    log.info("cover lookup for %s failed (%s), attempt %d", song_id, exc, attempt + 1)
+                    time.sleep(3 * (attempt + 1))
+            if img:
+                _write(song_id, img, "online", key)
+                return "online"
+    original = storage.song_dir(song_id) / song["original_file"] if song.get("original_file") else None
+    if original and original.exists():
+        img = extract_embedded(original)
+        if img:
+            _write(song_id, img, "embedded", key)
+            return "embedded"
     return "kept" if has else "none"
 
 

@@ -27,6 +27,7 @@ def client(monkeypatch):
     monkeypatch.setattr(main.worker, "enqueue", queued.append)
     # Songs left "queued" by earlier tests must not be picked up by the real worker.
     monkeypatch.setattr(main.worker, "recover", lambda: None)
+    monkeypatch.setattr(main.covers, "ensure_async", lambda *a, **k: None)  # no network in tests
     with TestClient(main.app) as c:
         c.queued = queued  # type: ignore[attr-defined]
         yield c

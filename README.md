@@ -237,10 +237,12 @@ Se mesmo assim faltar memória: feche programas pesados (o app Moises, por exemp
 
 ## Capas dos álbuns
 
-Cada música ganha a capa do álbum automaticamente (`backend/app/covers.py`):
-1. a imagem embutida no próprio arquivo (tags do MP3/M4A/FLAC), sem internet;
-2. senão, o **Cover Art Archive** (coverartarchive.org, ligado ao MusicBrainz), buscando por título + artista (+ álbum).
-   Requer o contato do MusicBrainz (aba Pesquisar). Só esses termos de busca são enviados.
+Cada música ganha a capa do **disco original** automaticamente (`backend/app/covers.py`):
+1. **iTunes Search API** (Apple, grátis, sem conta), por artista + título: ignora álbuns ao vivo, coletâneas,
+   covers e tributos e escolhe o lançamento mais antigo (o disco original). Se o álbum estiver vazio ou for um
+   ao vivo/coletânea, ele é preenchido com o disco original;
+2. senão, o **Cover Art Archive** (MusicBrainz), que requer o contato da aba Pesquisar;
+3. por último, a imagem embutida no arquivo (em arquivos tirados de vídeos ela costuma ser a miniatura do vídeo).
 
 Busca ao importar, ao corrigir título/artista/álbum, e ao iniciar o servidor para músicas sem capa. No lápis ao lado do
 título: "Buscar capa" (de novo) ou "Escolher imagem…" (sua própria imagem, que não é trocada automaticamente).

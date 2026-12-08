@@ -47,3 +47,31 @@ def test_cover_endpoints(client, wav_bytes, tmp_path, monkeypatch):
     assert bad.status_code == 422
     # A user-chosen cover is kept when the title changes.
     assert covers.ensure(song["id"]) == "kept"
+
+
+def _r(track, coll, date, artist="Alice In Chains", **kw):
+    return {"wrapperType": "track", "kind": "song", "artistName": artist, "trackName": track,
+            "collectionName": coll, "releaseDate": date, "artworkUrl100": "x/100x100bb.jpg", **kw}
+
+
+def test_pick_itunes_original_studio_album():
+    results = [
+        _r("It Ain't Like That (Live)", "Singles (Deluxe Version)", "2017-05-19"),
+        _r("It Ain't Like That", "Music Bank", "1995-01-01"),
+        _r("It Ain't Like That", "Facelift", "1990-08-21"),
+        _r("It Ain't Like That", "The Ultimate Alice In Chains", "2019-02-25", artist="8-Bit Arcade"),
+        _r("It Ain't Like That", "Greatest Hits", "1980-01-01"),
+    ]
+    # Curly apostrophe in the title and a wrong (live) album stored by the user.
+    best = covers.pick_itunes(results, "It Ain’t Like That", "Alice in Chains", "At the Palladium, 1992 (Live)")
+    assert best["collectionName"] == "Facelift"
+
+
+def test_pick_itunes_respects_users_album_and_skips_covers():
+    results = [_r("Slave", "Freak Show", "1996-01-01", artist="Silverchair"),
+               _r("Slave", "Instrumental Covers of Silverchair", "1990-01-01", artist="White Knight Instrumental"),
+               _r("Slave", "The Best Of Volume 1", "2000-01-01", artist="Silverchair")]
+    assert covers.pick_itunes(results, "Slave", "Silverchair")["collectionName"] == "Freak Show"
+    two = [_r("Rooster", "Dirt (Remastered)", "1992-09-29"), _r("Rooster", "Jar of Flies - EP", "1994-01-25")]
+    assert covers.pick_itunes(two, "Rooster", "Alice in Chains", "Jar of Flies - EP")["collectionName"] == "Jar of Flies - EP"
+    assert covers.pick_itunes(two, "Nope", "Alice in Chains") is None
