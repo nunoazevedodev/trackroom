@@ -21,3 +21,12 @@ describe("transposeKey", () => {
     expect(formatSemitones(-2)).toBe("−2");
   });
 });
+
+import { stemLabel } from "./labels";
+describe("stemLabel", () => {
+  it("calls the 4-stem 'other' track Guitarras, but not when a guitar stem exists", () => {
+    expect(stemLabel("other", ["vocals", "drums", "bass", "other"])).toBe("Guitarras");
+    expect(stemLabel("other", ["vocals", "drums", "bass", "guitar", "piano", "other"])).toBe("Outros instrumentos");
+    expect(stemLabel("bass")).toBe("Baixo");
+  });
+});

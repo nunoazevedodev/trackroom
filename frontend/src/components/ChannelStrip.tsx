@@ -1,8 +1,10 @@
-import { STEM_LABELS } from "../labels";
+import { stemLabel } from "../labels";
 import { Slider } from "./ui";
 
 interface Props {
   stem: string;
+  /** All stems of the song (to name "other" correctly). */
+  allStems?: string[];
   volume: number;
   muted: boolean;
   solo: boolean;
@@ -21,13 +23,13 @@ export default function ChannelStrip(p: Props) {
   const lit = p.level > 0.02;
   return (
     <div className={`strip ${p.audible ? "" : "silent"}`} style={{ height: p.height }}>
-      <span className="strip-name" title={STEM_LABELS[p.stem] ?? p.stem}>
+      <span className="strip-name" title={stemLabel(p.stem, p.allStems)}>
         <span
           className="activity"
           title="Atividade"
           style={lit ? { background: "var(--accent)", boxShadow: `0 0 ${4 + p.level * 8}px var(--accent)` } : undefined}
         />
-        {STEM_LABELS[p.stem] ?? p.stem}
+        {stemLabel(p.stem, p.allStems)}
       </span>
       <span className="strip-btns">
         <button className={`ms ${p.muted ? "on mute" : ""}`} title="Mudo" onClick={p.onMute}>M</button>

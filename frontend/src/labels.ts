@@ -7,6 +7,14 @@ export const STEM_LABELS: Record<string, string> = {
   other: "Outros instrumentos",
 };
 
+/** Name of a separated stem. In 4-stem separations the "other" stem is
+ *  essentially the guitars, so it is called "Guitarras"; when the model also
+ *  gave a dedicated guitar stem, "other" really is the rest of the instruments. */
+export function stemLabel(stem: string, allStems?: string[]): string {
+  if (stem === "other" && !allStems?.includes("guitar")) return "Guitarras";
+  return STEM_LABELS[stem] ?? stem;
+}
+
 /** Display order of stems in the mixer and timeline (unknown names go last). */
 export const STEM_ORDER = ["vocals", "drums", "bass", "guitar", "piano", "other"];
 

@@ -388,6 +388,7 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
               renderStrip={(stem, height) => (
                 <ChannelStrip
                   stem={stem}
+                  allStems={song.stems}
                   height={height}
                   volume={state.volumes[stem] ?? 1}
                   muted={!!state.muted[stem]}

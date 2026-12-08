@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { STEM_LABELS, orderStems } from "../labels";
+import { orderStems, stemLabel } from "../labels";
 import type { Song, SystemInfo } from "../types";
 import OriginalTracks from "./OriginalTracks";
 
@@ -25,7 +25,7 @@ export default function SeparationPanel({ song, system, onReprocess }: Props) {
             : `${info?.description ?? ""} Processado em ${song.device === "cuda" ? "GPU" : "CPU"}.`}
         </div>
         <div className="alts" style={{ marginTop: 10 }}>
-          {orderStems(song.stems).map((s) => <span key={s} className="chip">{STEM_LABELS[s] ?? s}</span>)}
+          {orderStems(song.stems).map((s) => <span key={s} className="chip">{stemLabel(s, song.stems)}</span>)}
         </div>
         {!multitrack && song.stems.includes("guitar") && (
           <div className="muted small" style={{ marginTop: 10 }}>
