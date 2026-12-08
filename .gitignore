@@ -1,0 +1,21 @@
+# Your library: songs, stems, covers, database and settings (contains your MusicBrainz contact)
+data/
+server.log
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / build output
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# OS / editors
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
