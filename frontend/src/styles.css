@@ -51,7 +51,7 @@
   --tl-loop-edge: #bdbdbd;
   --tl-marker: #555555;
 
-  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: "Space Grotesk Variable", "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: var(--text);

@@ -160,7 +160,7 @@ export default function Timeline(p: Props) {
     // Ruler ticks: smallest step whose labels are ≥ 70 px apart.
     const step = STEPS.find((s) => s * pps >= 70) ?? 600;
     const t0 = Math.floor(scrollLeft / pps / step) * step;
-    ctx.font = "10.5px Inter, \"Segoe UI\", system-ui, sans-serif";
+    ctx.font = "10.5px \"Space Grotesk Variable\", \"Segoe UI\", system-ui, sans-serif";
     ctx.textBaseline = "middle";
     for (let t = t0; t <= (scrollLeft + viewW) / pps; t += step) {
       const x = Math.round(t * pps - scrollLeft) + 0.5;
