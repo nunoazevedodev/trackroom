@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { Folder, Song, SongPatch, SystemInfo } from "../types";
 import { BrandMark, Cover, Icon, ResizeHandle } from "./ui";
@@ -52,6 +52,15 @@ async function run(fn: () => Promise<unknown>, after: () => void) {
   }
 }
 
+/** Band name for sorting: a leading "The " is ignored, so "The Beatles" sorts under B. */
+const sortKey = (artist: string | null) => (artist ?? "").replace(/^the\s+/i, "").trim();
+
+export function byArtist(a: Song, b: Song): number {
+  const ka = sortKey(a.artist), kb = sortKey(b.artist);
+  if (!ka !== !kb) return ka ? -1 : 1; // no artist -> last
+  return ka.localeCompare(kb, "pt-BR", { sensitivity: "base" }) || a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" });
+}
+
 /** Library navigation: playlists on top, then the whole library; drag to add and reorder. */
 export default function Sidebar(p: Props) {
   const [editing, setEditing] = useState<string | null>(null); // song id, "pl:<id>" or "new-pl"
@@ -61,6 +70,27 @@ export default function Sidebar(p: Props) {
   );
   const drag = useRef<DragSrc | null>(null);
   const [dropAt, setDropAt] = useState<DropAt | null>(null);
+  // "+" menu next to a library song: list of playlists to add it to.
+  const [menu, setMenu] = useState<{ songId: string; x: number; y: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => {
+      if (e.type === "keydown" && (e as KeyboardEvent).key !== "Escape") return;
+      if (e.type === "mousedown" && menuRef.current?.contains(e.target as Node)) return;
+      setMenu(null);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    window.addEventListener("resize", close);
+    document.querySelector(".library")?.addEventListener("scroll", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+      window.removeEventListener("resize", close);
+      document.querySelector(".library")?.removeEventListener("scroll", close);
+    };
+  }, [menu]);
 
   const toggle = (id: string) => {
     const next = { ...collapsed, [id]: !collapsed[id] };
@@ -95,13 +125,15 @@ export default function Sidebar(p: Props) {
     }
   };
 
-  const libIds = p.songs.map((s) => s.id);
+  // Library: alphabetical by band, then by song (songs without artist at the end).
+  const library = [...p.songs].sort(byArtist);
+  const libIds = library.map((s) => s.id);
   const listIds = (list: string) => (list === "lib" ? libIds : p.folders.find((f) => f.id === list)?.song_ids ?? []);
 
   // Reorder inside the same list; any song can also be dropped into a playlist.
   const accepts = (list: string) => {
     const src = drag.current;
-    return !!src && (src.list === list || list !== "lib");
+    return !!src && list !== "lib"; // the library is alphabetical; playlists keep a manual order
   };
 
   const finishDrop = (at: DropAt) => {
@@ -185,16 +217,21 @@ export default function Sidebar(p: Props) {
         <>
           <Cover song={s} size={30} className="song-icon" />
           <span className="song-text">
-            <span className="song-title">{s.pinned && list === "lib" && <span className="pin" title="Fixada">● </span>}{s.title}</span>
+            <span className="song-title">{s.title}</span>
             {s.artist && <span className="song-artist">{s.artist}</span>}
           </span>
           {statusBadge(s)}
           <span className="row-actions">
             {list === "lib" ? (
               <>
-                <button title={s.pinned ? "Desafixar" : "Fixar no topo"} onClick={(e) => { e.stopPropagation(); void patch(s.id, { pinned: !s.pinned }); }}>
-                  {s.pinned ? "Desafixar" : "Fixar"}
-                </button>
+                <button title="Adicionar a uma playlist" className={menu?.songId === s.id ? "on" : ""} onClick={(e) => {
+                  e.stopPropagation();
+                  // Open beside the song row (just right of the sidebar), kept inside the window.
+                  const row = (e.currentTarget as HTMLElement).closest("li")!.getBoundingClientRect();
+                  const height = 48 + Math.max(1, p.folders.length) * 32;
+                  const y = Math.max(8, Math.min(row.top, window.innerHeight - height - 8));
+                  setMenu(menu?.songId === s.id ? null : { songId: s.id, x: row.right + 8, y });
+                }}><Icon name="plus" size={12} /></button>
                 <button title="Renomear" onClick={(e) => { e.stopPropagation(); setDraft(s.title); setEditing(s.id); }}><Icon name="edit" size={12} /></button>
                 <button title="Excluir música" onClick={(e) => { e.stopPropagation(); void removeSong(s); }}><Icon name="close" size={12} /></button>
               </>
@@ -292,13 +329,31 @@ export default function Sidebar(p: Props) {
             })}
             <div className="section-head"><span>Biblioteca</span></div>
             <ul className="song-list">
-              {p.songs.map((s, i) => songRow(s, "lib", i, true))}
+              {library.map((s, i) => songRow(s, "lib", i, false))}
               {p.songs.length === 0 && <li className="empty">Nenhuma música ainda.</li>}
             </ul>
           </>
         )}
       </div>
 
+      {menu && (
+        <div ref={menuRef} className="pl-menu" style={{ left: menu.x, top: menu.y }} role="menu">
+          <div className="pl-menu-head">Adicionar à playlist</div>
+          {p.folders.length === 0 && <div className="pl-menu-empty">Nenhuma playlist ainda. Crie uma em “+ Playlist”.</div>}
+          {p.folders.map((f) => {
+            const inside = f.song_ids.includes(menu.songId);
+            return (
+              <button key={f.id} role="menuitem" disabled={inside} onClick={() => {
+                p.onSetPlaylist(f.id, [...f.song_ids, menu.songId]);
+                setMenu(null);
+              }}>
+                <span>{f.name}</span>
+                {inside ? <span className="muted small">já está</span> : <Icon name="plus" size={11} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {hw && (
         <div className="hw" title="Dispositivo usado para separação">
           <span className="dot" />

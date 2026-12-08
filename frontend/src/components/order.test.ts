@@ -18,3 +18,14 @@ describe("placeAt", () => {
     expect(placeAt(["a", "b"], "x", 1)).toEqual(["a", "x", "b"]);
   });
 });
+
+import { byArtist } from "./Sidebar";
+describe("byArtist", () => {
+  const s = (title: string, artist: string | null) => ({ title, artist }) as never;
+  it("sorts the library by band, then song; 'The' ignored; no artist last", () => {
+    const list = [s("Rooster", "Alice In Chains"), s("Creep", "Radiohead"), s("Gravação", null), s("Help!", "The Beatles"),
+      s("Man In The Box", "Alice In Chains"), s("Whole Lotta Love", "Led Zeppelin")];
+    expect(list.sort(byArtist).map((x: { title: string }) => x.title)).toEqual(
+      ["Man In The Box", "Rooster", "Help!", "Whole Lotta Love", "Creep", "Gravação"]);
+  });
+});
