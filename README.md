@@ -260,3 +260,15 @@ Também aparece nos resultados da aba Pesquisar ("Importar de um link do YouTube
 - Use apenas para músicas que você tem o direito de usar (os Termos do YouTube restringem downloads).
 - Se um dia o YouTube mudar e o download parar de funcionar, atualize o yt-dlp: na pasta `backend`,
   `uv lock --upgrade-package yt-dlp` e depois `uv sync`.
+
+## App de PC (janela própria)
+
+O atalho **TRACK ROOM** da área de trabalho abre o app numa janela própria (Edge WebView2, via
+[pywebview](https://pywebview.flowrl.com/)): sem navegador, sem janela preta, com o ícone do TRACK ROOM.
+O servidor roda dentro do app e **para quando você fecha a janela**.
+
+- Atalho: `backend\.venv\Scripts\pythonw.exe -m app.desktop` (pasta de trabalho `backend`).
+- Clicar no atalho com o app já aberto só traz a janela para frente (não abre outro).
+- As preferências da interface (tamanhos dos painéis, última música) ficam em `data\webview`.
+- Erros de inicialização aparecem numa caixa de mensagem; o registro fica em `data\server.log`.
+- `start.bat` continua funcionando para usar no navegador.

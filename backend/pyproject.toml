@@ -16,6 +16,7 @@ dependencies = [
     "imageio-ffmpeg>=0.5",
     "psutil>=6.0",
     "yt-dlp>=2025.1",
+    "pywebview>=5",
 ]
 
 [tool.uv]
