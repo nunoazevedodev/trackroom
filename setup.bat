@@ -21,6 +21,12 @@ if errorlevel 1 (
   pause & exit /b 1
 )
 
+rem Python fica dentro da pasta do projeto (.python) e os pacotes sao copiados para backend\.venv:
+rem assim nada depende de pastas do AppData que alguns apps (ex.: apps MSIX) redirecionam para
+rem uma copia privada, o que fazia o atalho da area de trabalho nao encontrar o Python.
+set "UV_PYTHON_INSTALL_DIR=%~dp0.python"
+set "UV_LINK_MODE=copy"
+
 echo [1/3] Dependencias Python ^(PyTorch CUDA, Demucs, Librosa^)...
 pushd backend
 uv python install 3.11 || goto :fail
