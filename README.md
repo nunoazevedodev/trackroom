@@ -10,7 +10,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 <br />
 
 <a href="https://github.com/nunoazevedodev/trackroom/archive/refs/heads/main.zip">
-  <img src="https://img.shields.io/badge/BAIXAR%20O%20TRACK%20ROOM-Windows%20·%20.zip-ffffff?style=for-the-badge&labelColor=141414&color=ededed" alt="Baixar o TRACK ROOM para Windows" height="56" />
+  <img src="assets/download-button.svg" alt="Baixar o TRACK ROOM para Windows" width="360" />
 </a>
 
 <br /><br />
