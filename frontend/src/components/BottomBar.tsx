@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { confidenceLabel, formatSemitones, formatTime, transposeKey } from "../labels";
+import { formatSemitones, formatTime, transposeKey } from "../labels";
 import type { Song } from "../types";
 import { Cover, Icon, Popover, Slider } from "./ui";
 
@@ -135,8 +135,7 @@ export default function BottomBar(p: Props) {
           <button disabled={p.transpose === 0 && p.speed === 1} onClick={() => p.onSpeedPitch(1, 0)}>Voltar ao original (100%, 0)</button>
           {a && (
             <div className="pop-analysis">
-              <div className="small">Tonalidade estimada: <b>{a.key}</b> · confiança {confidenceLabel(a.key_confidence).text} ({Math.round(a.key_confidence * 100)}%)</div>
-              <div className="confbar"><div style={{ width: `${a.key_confidence * 100}%` }} /></div>
+              <div className="small">Tonalidade estimada: <b>{a.key}</b></div>
               <div className="alts"><span className="muted small">Alternativas:</span>
                 {a.key_alternatives.filter((k) => k.key !== a.key).slice(0, 3).map((k) => <span key={k.key} className="chip">{k.key}</span>)}
               </div>
@@ -175,8 +174,7 @@ export default function BottomBar(p: Props) {
           {p.speed !== 1 && <div className="muted small">Na velocidade atual: {fmtBpm(effBpm)} BPM</div>}
           {a && (
             <div className="pop-analysis">
-              <div className="small">Detectado {fmtBpm(a.bpm)} · confiança {confidenceLabel(a.bpm_confidence).text} ({Math.round(a.bpm_confidence * 100)}%)</div>
-              <div className="confbar"><div style={{ width: `${a.bpm_confidence * 100}%` }} /></div>
+              <div className="small">Detectado {fmtBpm(a.bpm)}</div>
               <div className="alts"><span className="muted small">Também possível:</span>
                 {a.bpm_alternatives.slice(0, 3).map((b, i) => (
                   <button key={i} className="chip" title="Usar este andamento" onClick={() => p.onBpm(Math.round(b * 10) / 10)}>{Math.round(b)}</button>
