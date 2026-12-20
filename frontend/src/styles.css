@@ -151,7 +151,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .sidebar { position: relative; background: var(--surface-1); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
 .sidebar .resize-x { right: -4px; }
 .sidebar-head { padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 10px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: -0.045em; font-size: 19px; padding: 2px 4px 4px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: -0.075em; font-size: 20px; padding: 2px 4px 4px; }
 .brand-mark { width: 22px; height: 22px; flex-shrink: 0; }
 .head-btns { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .head-btns button { padding: 6px 8px; font-size: 12px; }

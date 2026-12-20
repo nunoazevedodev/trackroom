@@ -252,7 +252,7 @@ export default function Sidebar(p: Props) {
   return (
     <aside className="sidebar">
       <div className="sidebar-head">
-        <div className="brand"><BrandMark /> <span className="brand-name">Track Room<sup className="reg">®</sup></span></div>
+        <div className="brand"><BrandMark /> <span className="brand-name" aria-label="Track Room">trackroom<sup className="reg">®</sup></span></div>
         <div className="head-btns">
           <button className="primary" onClick={p.onNew}>+ Importar</button>
         </div>

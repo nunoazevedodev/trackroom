@@ -2,7 +2,7 @@
 
 <img src="assets/trackroom-256.png" alt="Logo do Track Room" width="128" />
 
-# Track Room®
+# trackroom®
 
 **Separe qualquer música em guitarra base, guitarra solo, vocal, bateria, baixo e outros com IA, direto no seu PC.**
 Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo e monte suas playlists de estudo.
