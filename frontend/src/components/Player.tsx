@@ -8,6 +8,7 @@ import BottomBar from "./BottomBar";
 import ChannelStrip from "./ChannelStrip";
 import SeparationPanel from "./SeparationPanel";
 import SongHeader from "./SongHeader";
+import ExportButton from "./ExportButton";
 import Timeline, { type Range } from "./Timeline";
 import { Icon, usePanelSize } from "./ui";
 
@@ -307,6 +308,7 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
       <SongHeader song={song} folders={folders} onChanged={onChanged}>
         <div className="pop-section"><SeparationPanel song={song} system={system} onReprocess={onReprocess} /></div>
       </SongHeader>
+      <ExportButton song={song} state={state} />
     </div>
   );
 

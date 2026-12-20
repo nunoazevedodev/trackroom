@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import mixdown
 from . import audio_io, config, covers, db, youtube, multitrack, musicbrainz, providers, settings, storage, waveform
 from .worker import Worker
 
@@ -462,6 +463,47 @@ def stem_file(song_id: str, stem: str) -> FileResponse:
     if not path.exists():
         raise HTTPException(410, "Arquivo da faixa ausente no disco. Use 'Processar novamente'.")
     return FileResponse(path, media_type="audio/flac", headers={"Cache-Control": "no-cache"})
+
+
+class ExportBody(BaseModel):
+    gains: dict[str, float] = Field(default_factory=dict)
+
+
+@app.post("/api/songs/{song_id}/export")
+def export_mix(song_id: str, body: ExportBody) -> dict[str, Any]:
+    """Mix the stems with the given gains (volume × mute/solo × master) into a WAV in Downloads."""
+    song = _get(song_id)
+    stems = {}
+    for stem in song["stems"] or []:
+        path = storage.song_dir(song_id) / "stems" / f"{stem}.flac"
+        if not path.exists():
+            raise HTTPException(410, "Arquivo da faixa ausente no disco. Use 'Processar novamente'.")
+        stems[path] = max(0.0, min(4.0, float(body.gains.get(stem, 0.0))))
+    base = mixdown.safe_name(" - ".join(x for x in (song.get("artist"), song["title"]) if x))
+    dst = mixdown.unique_path(mixdown.downloads_dir(), base)
+    try:
+        info = mixdown.mix(stems, dst)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception:
+        dst.unlink(missing_ok=True)
+        raise
+    return {"path": str(dst), "name": dst.name, **info}
+
+
+class RevealBody(BaseModel):
+    name: str
+
+
+@app.post("/api/export/reveal")
+def reveal_export(body: RevealBody) -> dict[str, bool]:
+    """Open Explorer with the exported file selected (only files inside Downloads)."""
+    folder = mixdown.downloads_dir().resolve()
+    path = (folder / body.name).resolve()
+    if path.parent != folder or not path.exists():
+        raise HTTPException(404, "Arquivo não encontrado.")
+    subprocess.Popen(["explorer.exe", f"/select,{path}"])
+    return {"ok": True}
 
 
 @app.get("/api/songs/{song_id}/peaks/{stem}")
