@@ -4,7 +4,7 @@
 
 # TRACK ROOM
 
-**Separe qualquer música em vocal, bateria, baixo e guitarras com IA, direto no seu PC.**
+**Separe qualquer música em guitarra base, guitarra solo, vocal, bateria, baixo e outros com IA, direto no seu PC.**
 Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo e monte suas playlists de estudo.
 
 <br />
@@ -30,7 +30,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 
 | | |
 |---|---|
-| 🎚️ **Separação com IA** | Vocal, bateria, baixo e guitarras (Demucs v4). Modelo de 6 faixas com guitarra e piano separados. |
+| 🎚️ **Separação com IA** | Sempre em máxima qualidade, em 6 faixas: **guitarra base**, **guitarra solo**, vocal, bateria, baixo e outros (Demucs v4 + Mel-Band RoFormer). |
 | 🎼 **Tom e BPM** | Detecta a tonalidade e o andamento, com nível de confiança e alternativas. |
 | ⏩ **Velocidade e tom** | Mude a velocidade sem mudar o tom (50–150%) e o tom sem mudar a velocidade (±12 semitons). |
 | 🥁 **Metrônomo nas batidas** | Segue as batidas reais da gravação, entrando no tempo certo da música. |
@@ -73,6 +73,18 @@ Tempo para separar uma música de 4 minutos: cerca de 1–2 min com GPU NVIDIA, 
 5. **Organize:** o **+** ao lado de uma música a coloca numa playlist. Arrastar também funciona.
 
 As músicas, as faixas separadas e as playlists ficam na pasta `data` do projeto. Para levar a biblioteca para outro PC, copie essa pasta.
+
+## Guitarra base × solo
+
+A guitarra é separada da música pelo Demucs (htdemucs_6s) e depois dividida por um modelo comunitário
+**Mel-Band RoFormer "lead/rhythm guitar"** (checkpoint de *listra92*, o mesmo usado pelo projeto aberto
+[Sound Razor](https://github.com/pedromtcosta/sound-razor)): o modelo extrai a guitarra solo, e a base é o
+restante (`base = guitarra − solo`), então as duas somadas são exatamente a guitarra original.
+
+- Os pesos (~321 MB) são baixados no primeiro uso para `%USERPROFILE%\.cache\trackroom`, conferidos por SHA-256
+  e carregados só como tensores (`weights_only`). A autoria e a licença desses pesos **não são verificadas**.
+- É um modelo de IA, não mágica: em trechos com as duas guitarras tocando forte juntas pode haver vazamento
+  de uma na outra. Se o download falhar, a música é separada normalmente com uma faixa única de guitarra.
 
 ## Privacidade e direitos
 

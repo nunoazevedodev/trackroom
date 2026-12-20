@@ -29,7 +29,7 @@ export default function SeparationPanel({ song, system, onReprocess }: Props) {
         </div>
         {!multitrack && song.stems.includes("guitar") && (
           <div className="muted small" style={{ marginTop: 10 }}>
-            Guitarra base e solo ficam na mesma faixa: não há hoje modelo aberto confiável para separá-las.
+            Esta música foi separada antes da divisão em guitarra base e solo. Processe de novo para separá-las.
           </div>
         )}
       </section>

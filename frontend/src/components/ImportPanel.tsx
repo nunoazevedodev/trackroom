@@ -16,7 +16,6 @@ interface Props {
 /** File picker + drag-and-drop import with model choice and upload progress. */
 export default function ImportPanel({ system, onImported, preset = null, initialTab = "audio" }: Props) {
   const [tab, setTab] = useState<ImportTab>(initialTab);
-  const [model, setModel] = useState<string>(() => localStorage.getItem("model") ?? "");
   const [drag, setDrag] = useState(false);
   const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
   const [messages, setMessages] = useState<{ text: string; kind: "error" | "info" }[]>([]);
@@ -45,7 +44,8 @@ export default function ImportPanel({ system, onImported, preset = null, initial
   };
 
   const exts = system?.accepted_extensions ?? [];
-  const chosenModel = model && system?.models[model] ? model : system?.default_model ?? "htdemucs_ft";
+  // Always the best pipeline the server offers (one option: maximum quality, 6 tracks).
+  const chosenModel = system?.default_model ?? "full6";
 
   const handleFiles = async (files: FileList | File[]) => {
     const msgs: typeof messages = [];
@@ -158,28 +158,10 @@ export default function ImportPanel({ system, onImported, preset = null, initial
       </div>
       )}
 
-      {system && (
-        <fieldset className="models">
-          <legend>Modelo de separação</legend>
-          {Object.entries(system.models).map(([id, m]) => (
-            <label key={id} className="model-opt">
-              <input
-                type="radio"
-                name="model"
-                checked={chosenModel === id}
-                onChange={() => {
-                  setModel(id);
-                  localStorage.setItem("model", id);
-                }}
-              />
-              <span>
-                <strong>{m.label}</strong>
-                <span className="muted small"> — {m.description}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <div className="sep-info">
+        <strong>Separação em máxima qualidade</strong>
+        <span className="muted small"> — 6 faixas: guitarra base, guitarra solo, vocal, bateria, baixo e outros (teclado, piano, sopros…).</span>
+      </div>
       {messages.map((m, i) => (
         <div key={i} className={`banner ${m.kind}`}>{m.text}</div>
       ))}

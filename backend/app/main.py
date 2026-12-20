@@ -101,7 +101,7 @@ def system() -> dict:
     return {
         "hardware": HARDWARE,
         "device": worker.device,
-        "models": config.MODELS,
+        "models": {k: config.MODELS[k] for k in config.OFFERED_MODELS},  # only the best pipeline is offered
         "default_model": config.DEFAULT_MODEL,
         "accepted_extensions": sorted(config.ALLOWED_EXTS),
         "queue": worker.status(),

@@ -1,4 +1,6 @@
 export const STEM_LABELS: Record<string, string> = {
+  guitar_rhythm: "Guitarra base",
+  guitar_lead: "Guitarra solo",
   vocals: "Vocal",
   drums: "Bateria",
   bass: "Baixo",
@@ -11,12 +13,18 @@ export const STEM_LABELS: Record<string, string> = {
  *  essentially the guitars, so it is called "Guitarras"; when the model also
  *  gave a dedicated guitar stem, "other" really is the rest of the instruments. */
 export function stemLabel(stem: string, allStems?: string[]): string {
-  if (stem === "other" && !allStems?.includes("guitar")) return "Guitarras";
+  const hasGuitar = !!allStems?.some((s) => s === "guitar" || s.startsWith("guitar_"));
+  if (stem === "other" && !hasGuitar) return "Guitarras"; // 4-track separations: "other" is mostly guitars
+  if (stem === "other" && allStems?.includes("guitar_lead")) return "Outros"; // keys, piano, flute…
   return STEM_LABELS[stem] ?? stem;
 }
 
 /** Display order of stems in the mixer and timeline (unknown names go last). */
-export const STEM_ORDER = ["vocals", "drums", "bass", "guitar", "piano", "other"];
+/** Order requested for the 6-track separation: rhythm guitar, lead guitar, vocal, drums, bass, others. */
+export const STEM_ORDER = ["guitar_rhythm", "guitar_lead", "vocals", "drums", "bass", "guitar", "piano", "other"];
+
+/** Instrument groups a multitrack import can be sorted into (sums of original tracks). */
+export const MULTITRACK_GROUPS = ["vocals", "drums", "bass", "guitar", "piano", "other"];
 
 export function orderStems(stems: string[]): string[] {
   const rank = (s: string) => (STEM_ORDER.indexOf(s) + 1 || STEM_ORDER.length + 1);

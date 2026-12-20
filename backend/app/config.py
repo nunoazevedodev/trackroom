@@ -51,7 +51,21 @@ MODELS["guitar_hq"] = {
     "parts": [("htdemucs_ft", ["vocals", "drums", "bass"]), ("htdemucs_6s", ["guitar", "piano", "other"])],
 }
 
-DEFAULT_MODEL = "htdemucs_ft"
+# The one pipeline offered for new imports: best network per stem, guitar split into
+# rhythm and lead (app/guitar_split.py), piano folded into "other". The models above
+# stay valid for songs that were separated with them.
+MODELS["full6"] = {
+    "label": "Máxima qualidade (6 faixas)",
+    "description": (
+        "Guitarra base, guitarra solo, vocal, bateria, baixo e outros. Vocal, bateria e baixo do htdemucs_ft; "
+        "guitarra do htdemucs_6s, dividida em base e solo por um modelo Mel-Band RoFormer."
+    ),
+    "stems": ["guitar_rhythm", "guitar_lead", "vocals", "drums", "bass", "other"],
+    "parts": [("htdemucs_ft", ["vocals", "drums", "bass"]), ("htdemucs_6s", ["guitar", "piano", "other"])],
+    "post": ["merge_piano_into_other", "split_guitar"],
+}
+OFFERED_MODELS = ["full6"]
+DEFAULT_MODEL = "full6"
 
 for d in (DATA_DIR, SONGS_DIR):
     d.mkdir(parents=True, exist_ok=True)

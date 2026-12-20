@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { STEM_LABELS, STEM_ORDER, formatTime } from "../labels";
+import { STEM_LABELS, MULTITRACK_GROUPS, formatTime } from "../labels";
 import type { OriginalTrack } from "../types";
 
 /** For imported multitracks: which original files make up each instrument stem. */
@@ -14,7 +14,7 @@ export default function OriginalTracks({ songId }: { songId: string }) {
     <div>
       <div className="section-label">Faixas originais ({tracks.length})</div>
       <div className="orig-groups">
-        {STEM_ORDER.filter((g) => tracks.some((t) => t.group === g)).map((g) => (
+        {MULTITRACK_GROUPS.filter((g) => tracks.some((t) => t.group === g)).map((g) => (
           <div key={g}>
             <strong>{STEM_LABELS[g]}</strong>
             <ul>

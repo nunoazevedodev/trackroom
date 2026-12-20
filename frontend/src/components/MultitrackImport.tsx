@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { STEM_LABELS, STEM_ORDER } from "../labels";
+import { STEM_LABELS, MULTITRACK_GROUPS } from "../labels";
 import type { PresetMeta, Song, StemGroup, SystemInfo } from "../types";
 
 interface Props {
@@ -65,7 +65,7 @@ export default function MultitrackImport({ preset, onImported }: Props) {
   };
 
   const totalMB = rows.reduce((n, r) => n + r.file.size, 0) / 1024 ** 2;
-  const counts = STEM_ORDER.map((g) => [g, rows.filter((r) => r.group === g).length] as const).filter(([, n]) => n);
+  const counts = MULTITRACK_GROUPS.map((g) => [g, rows.filter((r) => r.group === g).length] as const).filter(([, n]) => n);
 
   return (
     <div className="multitrack">
@@ -120,7 +120,7 @@ export default function MultitrackImport({ preset, onImported }: Props) {
                   <td title={r.file.name}>{r.file.name}</td>
                   <td>
                     <select value={r.group} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, group: e.target.value as StemGroup } : x)))}>
-                      {STEM_ORDER.map((g) => <option key={g} value={g}>{STEM_LABELS[g]}</option>)}
+                      {MULTITRACK_GROUPS.map((g) => <option key={g} value={g}>{STEM_LABELS[g]}</option>)}
                     </select>
                   </td>
                   <td><button className="small-btn" title="Remover da importação" onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button></td>

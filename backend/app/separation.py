@@ -10,6 +10,7 @@ from). Output is first written as float32 WAV, then peak-safe converted to
 from __future__ import annotations
 
 import gc
+import logging
 import os
 import sys
 from pathlib import Path
@@ -22,6 +23,10 @@ import torch
 import demucs.apply
 from demucs.apply import BagOfModels, apply_model
 from demucs.pretrained import get_model
+
+log = logging.getLogger("trackroom.separation")
+
+from .config import MODELS  # noqa: E402
 
 BLOCK_S = 30
 OVERLAP_S = 4
@@ -184,6 +189,61 @@ def _run_network(sig: str, weights: list[float] | None, allowed: set[str] | None
     return device, {names[i]: (out_paths[i], wts[i], peaks[i]) for i in wanted}
 
 
+def _merge_into(merged: dict, src: str, dst: str, out_dir: Path, sr: int) -> dict:
+    """Sum stem `src` into `dst` (float, streamed) and drop `src`."""
+    if src not in merged or dst not in merged:
+        return merged
+    a_path, b_path = merged[dst][0], merged[src][0]
+    out = out_dir / f"{dst}.sum.f32.wav"
+    peak = 0.0
+    with sf.SoundFile(str(a_path)) as a, sf.SoundFile(str(b_path)) as b, \
+            sf.SoundFile(str(out), "w", sr, 2, subtype="FLOAT") as w:
+        while True:
+            x = a.read(sr * 30, dtype="float32", always_2d=True)
+            y = b.read(sr * 30, dtype="float32", always_2d=True)
+            if not len(x) and not len(y):
+                break
+            n = max(len(x), len(y))
+            acc = np.zeros((n, 2), np.float32)
+            acc[:len(x)] += x
+            acc[:len(y)] += y
+            peak = max(peak, float(np.abs(acc).max()))
+            w.write(acc)
+    a_path.unlink()
+    b_path.unlink()
+    merged = dict(merged)
+    del merged[src]
+    merged[dst] = (out, peak)
+    return merged
+
+
+def _split_guitar(merged: dict, out_dir: Path, sr: int, device: str, progress: ProgressFn) -> dict:
+    """guitar -> guitar_rhythm + guitar_lead. On any failure keep the single guitar stem."""
+    from . import guitar_split
+
+    g_path = merged["guitar"][0]
+    try:
+        guitar, _ = sf.read(str(g_path), dtype="float32", always_2d=True)
+        try:
+            lead, rhythm = guitar_split.split(guitar, device, progress)
+        except Exception as exc:
+            if device != "cuda" or not _is_gpu_failure(exc):
+                raise
+            log.warning("guitar split on GPU failed (%s); retrying on CPU", exc)
+            lead, rhythm = guitar_split.split(guitar, "cpu", progress)
+    except Exception:
+        log.exception("lead/rhythm guitar split failed; keeping a single guitar stem")
+        return merged
+    merged = dict(merged)
+    for name, data in (("guitar_rhythm", rhythm), ("guitar_lead", lead)):
+        path = out_dir / f"{name}.f32.wav"
+        sf.write(str(path), data, sr, subtype="FLOAT")
+        merged[name] = (path, float(np.abs(data).max()))
+    del merged["guitar"]
+    g_path.unlink()
+    return merged
+
+
 def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progress: ProgressFn) -> tuple[dict[str, Path], str]:
     """Separate `src_wav` into stems in `out_dir`. Returns ({stem: path}, device_used)."""
     plan = model_plan(model_name)
@@ -192,9 +252,11 @@ def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progres
 
     # contributions[stem] = [(temp file, weight, peak)], in the order networks run.
     contributions: dict[str, list[tuple[Path, float, float]]] = {}
+    post = MODELS.get(model_name, {}).get("post", [])
+    share = 0.8 if "split_guitar" in post else 1.0  # rest of the bar = guitar split
     for k, (sig, weights, allowed) in enumerate(plan):
         device, parts = _run_network(sig, weights, allowed, src_wav, out_dir, f"part{k}", device,
-                                     lambda f, k=k: progress((k + f) / len(plan)))
+                                     lambda f, k=k: progress(share * (k + f) / len(plan)))
         for stem, part in parts.items():
             contributions.setdefault(stem, []).append(part)
 
@@ -224,6 +286,10 @@ def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progres
         merged[stem] = (dst, peak)
     if not merged:
         raise RuntimeError("Nenhuma faixa foi gerada pelo modelo.")
+    if "merge_piano_into_other" in post:
+        merged = _merge_into(merged, "piano", "other", out_dir, sr)
+    if "split_guitar" in post and "guitar" in merged:
+        merged = _split_guitar(merged, out_dir, sr, device, lambda f: progress(share + (1 - share) * f))
 
     # Float WAV -> 24-bit FLAC with one shared headroom gain (no clipping, relative mix preserved).
     peak = max(pk for _, pk in merged.values())

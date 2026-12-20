@@ -30,3 +30,12 @@ describe("stemLabel", () => {
     expect(stemLabel("bass")).toBe("Baixo");
   });
 });
+
+import { orderStems } from "./labels";
+describe("6-track separation", () => {
+  const stems = ["bass", "drums", "guitar_lead", "guitar_rhythm", "other", "vocals"];
+  it("orders and names tracks: base, solo, vocal, bateria, baixo, outros", () => {
+    expect(orderStems(stems).map((s) => stemLabel(s, stems))).toEqual(
+      ["Guitarra base", "Guitarra solo", "Vocal", "Bateria", "Baixo", "Outros"]);
+  });
+});
