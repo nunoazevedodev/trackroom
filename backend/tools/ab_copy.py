@@ -1,7 +1,7 @@
 """Make an A/B copy of a song, separated with a given engine, to compare by ear in the app.
 
 The original project is not touched: the copy gets its own folder (original audio copied),
-a title suffix, and is queued on the running TRACK ROOM server.
+a title suffix, and is queued on the running Track Room server.
 
 Usage (from backend/, app running):
     .venv\\Scripts\\python -m tools.ab_copy "Highway to Hell" full6 "motor atual"

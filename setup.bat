@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo === TRACK ROOM: instalacao ===
+echo === Track Room: instalacao ===
 
 where uv >nul 2>nul
 if errorlevel 1 (
@@ -42,7 +42,7 @@ call npm run build || goto :fail
 popd
 
 echo.
-echo Instalacao concluida. Use start.bat para abrir o TRACK ROOM.
+echo Instalacao concluida. Use start.bat para abrir o Track Room.
 exit /b 0
 
 :fail

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <!--
-  TRACK ROOM opening screen (desktop app). Shown by app/desktop.py while the
+  Track Room opening screen (desktop app). Shown by app/desktop.py while the
   local server starts; self-contained (no network), animated with CSS and the
   Web Animations API on transform/opacity only (GPU-composited, cheap).
 
@@ -14,7 +14,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TRACK ROOM</title>
+<title>Track Room</title>
 <style>
   /*__FONT_FACE__*/
   :root {
@@ -74,11 +74,12 @@
 
   /* ---- name ---- */
   .name {
-    font-weight: 800; font-size: calc(var(--size) * .2); letter-spacing: .62em; padding-left: .62em;
+    font-weight: 800; font-size: calc(var(--size) * .2); letter-spacing: .1em; padding-left: 0; white-space: nowrap;
     color: var(--ink); opacity: 0; clip-path: inset(0 0 100% 0);
     animation: name-in 1.2s var(--ease-out) .55s forwards;
   }
-  @keyframes name-in { to { opacity: 1; letter-spacing: .3em; padding-left: .3em; clip-path: inset(0 0 0 0); } }
+  @keyframes name-in { to { opacity: 1; letter-spacing: -.045em; clip-path: inset(0 0 0 0); } }
+  .name .reg { font-size: .32em; font-weight: 600; letter-spacing: 0; margin-left: .12em; vertical-align: super; position: relative; top: -.35em; }
   .status {
     margin-top: calc(var(--size) * -.28); font-size: 12px; letter-spacing: .12em; color: var(--muted);
     opacity: 0; animation: fade-in .8s ease 1.6s forwards; min-height: 1.2em;
@@ -93,11 +94,11 @@
 </style>
 </head>
 <body>
-<main class="stage" id="stage" aria-label="TRACK ROOM iniciando">
+<main class="stage" id="stage" aria-label="Track Room iniciando">
   <div class="field">
     <span class="ring"></span><span class="ring"></span><span class="ring"></span>
 
-    <div class="logo" id="logo" role="button" tabindex="0" aria-label="TRACK ROOM">
+    <div class="logo" id="logo" role="button" tabindex="0" aria-label="Track Room">
       <!-- Same artwork as frontend/public/favicon.svg -->
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <defs>
@@ -120,7 +121,7 @@
       </svg>
     </div>
   </div>
-  <div class="name">TRACK ROOM</div>
+  <div class="name">Track Room<sup class="reg">®</sup></div>
   <div class="status" id="status">Iniciando</div>
 </main>
 

@@ -1,4 +1,4 @@
-"""Verify the integrity of the TRACK ROOM library.
+"""Verify the integrity of the Track Room library.
 
 For every project: the files the database refers to exist; every stem has
 exactly the same length; stems are time-aligned with the original (the sum of

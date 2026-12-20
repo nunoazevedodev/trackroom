@@ -1,4 +1,4 @@
-"""TRACK ROOM as a desktop app: its own window (Edge WebView2 via pywebview),
+"""Track Room as a desktop app: its own window (Edge WebView2 via pywebview),
 no browser and no console. The local server runs inside this process and stops
 when the window is closed.
 
@@ -21,7 +21,7 @@ LOG_FILE = DATA / "server.log"
 ICON = ROOT / "assets" / "trackroom.ico"
 PORT = int(os.environ.get("TRACKROOM_PORT", "8765"))
 URL = f"http://127.0.0.1:{PORT}"
-TITLE = "TRACK ROOM"
+TITLE = "Track Room"
 APP_ID = "TrackRoom.Desktop"
 
 SPLASH_FILE = Path(__file__).with_name("splash.html")
@@ -72,12 +72,12 @@ def setup_logging() -> None:
 
 
 def single_instance() -> bool:
-    """False if another TRACK ROOM window is already open (then bring it to front)."""
+    """False if another Track Room window is already open (then bring it to front)."""
     if not user32:
         return True
     k32 = ctypes.windll.kernel32
     k32.CreateMutexW.restype = ctypes.c_void_p
-    # If the lock exists but no TRACK ROOM window is showing, the previous app is still
+    # If the lock exists but no Track Room window is showing, the previous app is still
     # shutting down (e.g. reopened right after closing): wait for it instead of quitting.
     deadline = time.monotonic() + 10
     while True:
@@ -96,9 +96,9 @@ def single_instance() -> bool:
 
 
 def own_window(any_instance: bool = False) -> int | None:
-    """Visible TRACK ROOM app window: of this process, or (any_instance) the app
-    window of another TRACK ROOM process. Title alone is not enough: a terminal
-    can be titled TRACK ROOM too, so the window class must be the app's (WinForms)."""
+    """Visible Track Room app window: of this process, or (any_instance) the app
+    window of another Track Room process. Title alone is not enough: a terminal
+    can be titled Track Room too, so the window class must be the app's (WinForms)."""
     if not user32:
         return None
     pid = os.getpid()
@@ -123,7 +123,7 @@ def own_window(any_instance: bool = False) -> int | None:
 
 
 def set_window_icon() -> None:
-    """Window/taskbar icon = the TRACK ROOM logo instead of Python's."""
+    """Window/taskbar icon = the Track Room logo instead of Python's."""
     if not user32 or not ICON.exists():
         return
     hwnd = None
@@ -219,7 +219,7 @@ def main() -> None:
             tail = "\n".join(LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-12:])
         except OSError:
             pass
-        message_box(f"O TRACK ROOM não conseguiu iniciar.\n\nRegistro: {LOG_FILE}\n\n{tail}")
+        message_box(f"O Track Room não conseguiu iniciar.\n\nRegistro: {LOG_FILE}\n\n{tail}")
         window.destroy()
 
     def on_closed() -> None:
@@ -244,4 +244,4 @@ if __name__ == "__main__":
         main()
     except Exception as exc:  # last resort: never fail silently
         logging.exception("desktop app failed")
-        message_box(f"O TRACK ROOM não conseguiu abrir:\n\n{exc}\n\nRegistro: {LOG_FILE}")
+        message_box(f"O Track Room não conseguiu abrir:\n\n{exc}\n\nRegistro: {LOG_FILE}")

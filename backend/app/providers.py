@@ -2,7 +2,7 @@
 
 Only sources whose distribution is authorised by the rights holders are
 listed. None of them offers a public API, and Cambridge-MT refuses automated
-access, so TRACK ROOM does not scrape or download from them. It links to the
+access, so Track Room does not scrape or download from them. It links to the
 source, the user downloads in the browser (accepting that site's terms), then
 imports the folder with "Importar multitrack". Availability of a given song is
 never assumed: the UI says to check on the site.

@@ -166,7 +166,7 @@ export function Icon({ name, size = 16, className }: { name: keyof typeof paths 
   );
 }
 
-/** TRACK ROOM mark: stacked waveform bars inside a rounded square. */
+/** Track Room mark: stacked waveform bars inside a rounded square. */
 export function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden>

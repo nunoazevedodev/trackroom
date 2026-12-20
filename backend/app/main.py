@@ -70,7 +70,7 @@ def _backfill_covers() -> None:
                 log.exception("cover backfill failed for %s", song["id"])
 
 
-app = FastAPI(title="TRACK ROOM", lifespan=lifespan)
+app = FastAPI(title="Track Room", lifespan=lifespan)
 
 
 # ---------- helpers ----------

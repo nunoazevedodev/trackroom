@@ -9,7 +9,7 @@
  *
  * Graph: source → stemGain → analyser → masterGain → [pitch shifter] → destination
  *
- * Speed and key (TRACK ROOM phase 3):
+ * Speed and key (Track Room phase 3):
  * - Speed uses `playbackRate`, identical on every source, so stems stay
  *   sample-locked. Resampling alone would also raise/lower the pitch by
  *   12·log2(rate) semitones…

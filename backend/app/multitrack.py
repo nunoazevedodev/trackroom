@@ -1,5 +1,5 @@
 """Multitrack import: many individual tracks (Kick.wav, Bass DI.wav, Lead Vox.wav…)
-become TRACK ROOM's instrument stems.
+become Track Room's instrument stems.
 
 1. Each track is assigned to a group (vocals, drums, bass, guitar, piano, other)
    by its file name; the user can correct the assignment before importing.

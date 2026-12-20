@@ -38,7 +38,7 @@ MIGRATIONS: list[str] = [
         updated_at    REAL NOT NULL
     );
     """,
-    # 2 - TRACK ROOM library organisation: folders, artist/album, pinning
+    # 2 - Track Room library organisation: folders, artist/album, pinning
     """
     CREATE TABLE folders (
         id         TEXT PRIMARY KEY,

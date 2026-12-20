@@ -1,4 +1,4 @@
-"""Render the TRACK ROOM logo (same design as frontend/public/favicon.svg) to assets/trackroom.ico."""
+"""Render the Track Room logo (same design as frontend/public/favicon.svg) to assets/trackroom.ico."""
 import struct
 import subprocess
 import sys

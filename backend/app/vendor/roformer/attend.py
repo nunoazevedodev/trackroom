@@ -93,7 +93,7 @@ class Attend(nn.Module):
         if is_cuda and not self.training:
             try:
                 ctx = sdpa_kernel(INFERENCE_SDPA_BACKENDS, set_priority=True)
-            except TypeError:  # TRACK ROOM: torch < 2.6 has no set_priority
+            except TypeError:  # Track Room: torch < 2.6 has no set_priority
                 ctx = sdpa_kernel(INFERENCE_SDPA_BACKENDS)
             with ctx:
                 return F.scaled_dot_product_attention(q, k, v)

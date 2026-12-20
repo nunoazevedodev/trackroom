@@ -1,4 +1,4 @@
-// Minimal typings for the parts of signalsmith-stretch (MIT) used by TRACK ROOM.
+// Minimal typings for the parts of signalsmith-stretch (MIT) used by Track Room.
 declare module "signalsmith-stretch" {
   export interface StretchSchedule {
     output?: number;

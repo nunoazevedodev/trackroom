@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/trackroom-256.png" alt="Logo do TRACK ROOM" width="128" />
+<img src="assets/trackroom-256.png" alt="Logo do Track Room" width="128" />
 
-# TRACK ROOM
+# Track Room®
 
 **Separe qualquer música em guitarra base, guitarra solo, vocal, bateria, baixo e outros com IA, direto no seu PC.**
 Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo e monte suas playlists de estudo.
@@ -10,7 +10,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 <br />
 
 <a href="https://github.com/nunoazevedodev/trackroom/archive/refs/heads/main.zip">
-  <img src="assets/download-button.svg" alt="Baixar o TRACK ROOM para Windows" width="360" />
+  <img src="assets/download-button.svg" alt="Baixar o Track Room para Windows" width="360" />
 </a>
 
 <br /><br />
@@ -45,7 +45,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 > Leva uns 15 minutos na primeira vez (baixa cerca de 5 GB). Depois, é só abrir o app.
 
 1. **Instale o [Node.js](https://nodejs.org)** (versão LTS). Ele é usado só para montar a interface.
-2. **[Baixe o TRACK ROOM](https://github.com/nunoazevedodev/trackroom/archive/refs/heads/main.zip)** e extraia o `.zip` numa pasta, por exemplo `C:\TRACK ROOM`.
+2. **[Baixe o Track Room](https://github.com/nunoazevedodev/trackroom/archive/refs/heads/main.zip)** e extraia o `.zip` numa pasta, por exemplo `C:\Track Room`.
    Com Git: `git clone https://github.com/nunoazevedodev/trackroom.git`
 3. Dê dois cliques em **`setup.bat`**. Ele instala o Python, o PyTorch, os modelos de IA e a interface, tudo dentro da pasta do projeto.
 4. Pronto. Para abrir:
@@ -105,7 +105,7 @@ declaradas/verificadas.** Se o modelo de base/solo falhar, a música sai com uma
 ## Privacidade e direitos
 
 - Tudo roda no seu computador. A internet só é usada para baixar as capas dos discos (iTunes / Cover Art Archive), para a pesquisa no MusicBrainz e para importar do YouTube.
-- Use o TRACK ROOM com músicas que você tem o direito de usar. Os Termos do YouTube restringem downloads.
+- Use o Track Room com músicas que você tem o direito de usar. Os Termos do YouTube restringem downloads.
 
 ## Créditos
 

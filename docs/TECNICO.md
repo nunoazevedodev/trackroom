@@ -1,4 +1,4 @@
-# TRACK ROOM — detalhes técnicos
+# Track Room — detalhes técnicos
 
 Decisões de projeto, testes, desempenho e histórico de mudanças. Para instalar e usar, veja o [README](../README.md).
 
@@ -197,8 +197,8 @@ Também aparece nos resultados da aba Pesquisar ("Importar de um link do YouTube
 
 ## App de PC (janela própria)
 
-O atalho **TRACK ROOM** da área de trabalho abre o app numa janela própria (Edge WebView2, via
-[pywebview](https://pywebview.flowrl.com/)): sem navegador, sem janela preta, com o ícone do TRACK ROOM.
+O atalho **Track Room** da área de trabalho abre o app numa janela própria (Edge WebView2, via
+[pywebview](https://pywebview.flowrl.com/)): sem navegador, sem janela preta, com o ícone do Track Room.
 O servidor roda dentro do app e **para quando você fecha a janela**.
 
 - Atalho: `backend\.venv\Scripts\pythonw.exe -m app.desktop` (pasta de trabalho `backend`).

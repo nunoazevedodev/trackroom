@@ -151,7 +151,7 @@ export default function SearchPanel({ library, onOpenSong, onImport }: Props) {
                   {open === r.id && (
                     <div className="providers">
                       <p className="muted small">
-                        Nenhum serviço oferece uma API pública para consultar multitracks, então o TRACK ROOM não sabe se esta música está
+                        Nenhum serviço oferece uma API pública para consultar multitracks, então o Track Room não sabe se esta música está
                         disponível. Verifique em cada fonte abaixo. Se encontrar e tiver direito de uso, baixe pelo site e importe as faixas.
                       </p>
                       {providers.map((p) => (

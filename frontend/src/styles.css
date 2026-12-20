@@ -1,5 +1,5 @@
 /* =====================================================================
-   TRACK ROOM — visual system
+   Track Room — visual system
    Dark, minimal, DAW-like. Black, white and grays; red only for errors. All colours, sizes
    and radii are tokens: re-skinning means editing this block only.
    ===================================================================== */
@@ -151,7 +151,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .sidebar { position: relative; background: var(--surface-1); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
 .sidebar .resize-x { right: -4px; }
 .sidebar-head { padding: 14px 12px 8px; display: flex; flex-direction: column; gap: 10px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: .02em; font-size: 15px; padding: 2px 4px 4px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: -0.045em; font-size: 19px; padding: 2px 4px 4px; }
 .brand-mark { width: 22px; height: 22px; flex-shrink: 0; }
 .head-btns { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .head-btns button { padding: 6px 8px; font-size: 12px; }
@@ -440,3 +440,6 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .export-msg { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .export-msg.error { color: var(--danger, #e66); }
 .export-msg .link { background: none; border: 0; padding: 0; color: var(--text); text-decoration: underline; cursor: pointer; font: inherit; }
+
+.brand-name { white-space: nowrap; line-height: 1; }
+.brand-name .reg { font-size: 9px; font-weight: 600; letter-spacing: 0; margin-left: 2px; vertical-align: top; position: relative; top: -2px; }
