@@ -133,15 +133,9 @@ export default function BottomBar(p: Props) {
             ))}
           </div>
           <button disabled={p.transpose === 0 && p.speed === 1} onClick={() => p.onSpeedPitch(1, 0)}>Voltar ao original (100%, 0)</button>
-          {a && (
+          {a && Math.abs(a.tuning_cents) > 15 && (
             <div className="pop-analysis">
-              <div className="small">Tonalidade estimada: <b>{a.key}</b></div>
-              <div className="alts"><span className="muted small">Alternativas:</span>
-                {a.key_alternatives.filter((k) => k.key !== a.key).slice(0, 3).map((k) => <span key={k.key} className="chip">{k.key}</span>)}
-              </div>
-              {Math.abs(a.tuning_cents) > 15 && (
-                <div className="muted small">Afinação desviada {a.tuning_cents > 0 ? "+" : ""}{a.tuning_cents} cents de A440</div>
-              )}
+              <div className="muted small">Afinação desviada {a.tuning_cents > 0 ? "+" : ""}{a.tuning_cents} cents de A440</div>
             </div>
           )}
         </Popover>
@@ -172,16 +166,6 @@ export default function BottomBar(p: Props) {
             </div>
           )}
           {p.speed !== 1 && <div className="muted small">Na velocidade atual: {fmtBpm(effBpm)} BPM</div>}
-          {a && (
-            <div className="pop-analysis">
-              <div className="small">Detectado {fmtBpm(a.bpm)}</div>
-              <div className="alts"><span className="muted small">Também possível:</span>
-                {a.bpm_alternatives.slice(0, 3).map((b, i) => (
-                  <button key={i} className="chip" title="Usar este andamento" onClick={() => p.onBpm(Math.round(b * 10) / 10)}>{Math.round(b)}</button>
-                ))}
-              </div>
-            </div>
-          )}
         </Popover>
 
         {/* Metronome */}
