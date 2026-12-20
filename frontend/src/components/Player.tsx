@@ -9,6 +9,7 @@ import ChannelStrip from "./ChannelStrip";
 import SeparationPanel from "./SeparationPanel";
 import SongHeader from "./SongHeader";
 import ExportButton from "./ExportButton";
+import TabPanel from "./TabPanel";
 import Timeline, { type Range } from "./Timeline";
 import { Icon, usePanelSize } from "./ui";
 
@@ -56,6 +57,7 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
   const [state, setState] = useState<MixerState>(() => ({ ...defaultState(song), ...(song.mixer_state ?? {}) }));
   const stateRef = useRef(state);
   stateRef.current = state;
+  const [tabOpen, setTabOpen] = useState(false);
   const [loading, setLoading] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -308,7 +310,16 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
       <SongHeader song={song} folders={folders} onChanged={onChanged}>
         <div className="pop-section"><SeparationPanel song={song} system={system} onReprocess={onReprocess} /></div>
       </SongHeader>
-      <ExportButton song={song} state={state} />
+      <div className="ws-actions">
+        {song.stems.some((s) => s.startsWith("guitar")) && (
+          <button className={`ghost tool-btn ${tabOpen ? "active" : ""}`} aria-label="Abrir tablatura"
+            title={tabOpen ? "Fechar tablatura" : "Abrir tablatura: mostra as notas das guitarras (solo e base) em tablatura, acompanhando a música."}
+            onClick={() => setTabOpen((v) => !v)}>
+            <Icon name="tab" size={17} />
+          </button>
+        )}
+        <ExportButton song={song} state={state} />
+      </div>
     </div>
   );
 
@@ -391,6 +402,10 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
               </div>
             )}
           </div>
+          {tabOpen && (
+            <TabPanel song={song} getTime={() => engineRef.current?.audibleTime ?? 0} playing={playing}
+              onSeek={seek} onClose={() => setTabOpen(false)} />
+          )}
         </div>
       </div>
 

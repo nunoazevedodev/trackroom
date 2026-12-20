@@ -145,6 +145,8 @@ const paths: Record<string, ReactNode> = {
   edit: <path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z" />,
   speed: <><path d="M2.5 11a5.5 5.5 0 1 1 11 0" /><path d="M8 11l3-3.5" /></>,
   key: <><path d="M4 13V5l8-2v8" /><circle cx="3" cy="13" r="1.5" /><circle cx="11" cy="11" r="1.5" /></>,
+  external: <><path d="M9 2.5h4.5V7" /><path d="M13.5 2.5 7.5 8.5" /><path d="M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" /></>,
+  tab: <><path d="M3 4.5h10" strokeWidth={2.2} /><path d="M3.5 4.5v9M6.5 4.5v9M9.5 4.5v9M12.5 4.5v9M3.5 7.5h9M3.5 10.5h9M3.5 13.5h9" strokeWidth={1} /><circle cx="8" cy="9" r="1.3" fill="currentColor" stroke="none" /><circle cx="11" cy="12" r="1.3" fill="currentColor" stroke="none" /></>,
   export: <><path d="M8 2.5v8" /><path d="M4.5 7.5 8 11l3.5-3.5" /><path d="M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5" /></>,
 };
 

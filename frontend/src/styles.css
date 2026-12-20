@@ -436,7 +436,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .sep-info { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-top: 16px; }
 
 .export { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.export { margin-right: 28px; }
+.ws-actions { display: flex; align-items: center; gap: 8px; margin-right: 28px; }
+.tool-btn { width: 34px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; }
 .export-btn { display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; padding: 0; }
 .spin-pulse { animation: export-pulse 1s ease-in-out infinite; }
 @keyframes export-pulse { 50% { opacity: .35; } }
@@ -446,3 +447,16 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 
 .brand-name { white-space: nowrap; line-height: 1; }
 .brand-name .reg { font-size: 9px; font-weight: 600; letter-spacing: 0; margin-left: 2px; vertical-align: top; position: relative; top: -2px; }
+
+/* ---- tablature side panel (≈ 1/3 of the workspace) ---- */
+.tab-panel { width: 33%; min-width: 320px; max-width: 620px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--surface-1); min-height: 0; }
+.tab-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.tab-tracks { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.tab-tracks button { font-size: 12px; padding: 4px 10px; }
+.tab-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; cursor: pointer; }
+.tab-canvas { position: absolute; left: 0; pointer-events: none; }
+.tab-wait { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 12px; }
+.tab-foot { padding: 6px 12px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--text); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.error-text { color: var(--danger, #e66); max-width: 80%; text-align: center; }

@@ -465,6 +465,96 @@ def stem_file(song_id: str, stem: str) -> FileResponse:
     return FileResponse(path, media_type="audio/flac", headers={"Cache-Control": "no-cache"})
 
 
+_tab_jobs: dict[str, str] = {}  # song id -> "working" | error message
+_tab_lock = threading.Lock()
+
+
+@app.get("/api/songs/{song_id}/tabs")
+def song_tabs(song_id: str) -> dict[str, Any]:
+    """Automatic tablature of the guitar stems. First call starts the transcription in the
+    background (~10-30 s); poll until status == "done"."""
+    from . import tabs
+
+    song = _get(song_id)
+    stems = song["stems"] or []
+    if not any(s in stems for s in tabs.GUITAR_STEMS):
+        raise HTTPException(404, "Esta música não tem faixa de guitarra separada.")
+    d = storage.song_dir(song_id)
+    data = tabs.cached(d, stems)
+    if data:
+        return {"status": "done", **data}
+    with _tab_lock:
+        job = _tab_jobs.get(song_id)
+        if job == "working":
+            return {"status": "working"}
+        if job is not None:
+            _tab_jobs.pop(song_id)
+            return {"status": "error", "error": job}
+        _tab_jobs[song_id] = "working"
+
+    def run() -> None:
+        try:
+            tabs.generate(d, stems)
+            with _tab_lock:
+                _tab_jobs.pop(song_id, None)
+        except Exception as exc:  # noqa: BLE001
+            log.exception("tab transcription failed")
+            with _tab_lock:
+                _tab_jobs[song_id] = f"Não foi possível gerar a tablatura: {exc}"
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"status": "working"}
+
+
+_songsterr_cache: dict[str, str | None] = {}
+
+
+@app.get("/api/songs/{song_id}/songsterr")
+def songsterr_link(song_id: str) -> dict[str, str | None]:
+    """Link to this song's tab page on Songsterr, via its public search API (metadata only;
+    the tab itself is never fetched or shown inside the app: their terms don't allow it)."""
+    import urllib.parse
+    import urllib.request
+
+    song = _get(song_id)
+    q = " ".join(x for x in (song.get("artist"), song["title"]) if x)
+    if q in _songsterr_cache:
+        return {"url": _songsterr_cache[q]}
+    url = None
+    try:
+        req = urllib.request.Request(
+            "https://www.songsterr.com/api/search?" + urllib.parse.urlencode({"pattern": q[:250], "size": 5}),
+            headers={"User-Agent": "TrackRoom/1.0 (desktop app)"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.load(r)
+        records = data if isinstance(data, list) else data.get("records") or data.get("songs") or []
+        norm = lambda x: re.sub(r"[^a-z0-9]", "", (x or "").lower())  # noqa: E731
+        for rec in records:
+            if norm(rec.get("title")) == norm(song["title"]) and (
+                    not song.get("artist") or norm(rec.get("artist")) == norm(song["artist"])):
+                slug = re.sub(r"[^a-z0-9]+", "-", f"{rec['artist']} {rec['title']}".lower()).strip("-")
+                url = f"https://www.songsterr.com/a/wsa/{slug}-tab-s{rec['songId']}"
+                break
+    except Exception as exc:  # noqa: BLE001 — offline etc.: just no link
+        log.info("songsterr search failed: %s", exc)
+        return {"url": None}
+    _songsterr_cache[q] = url
+    return {"url": url}
+
+
+class UrlBody(BaseModel):
+    url: str
+
+
+@app.post("/api/open-url")
+def open_url(body: UrlBody) -> dict[str, bool]:
+    """Open a Songsterr page in the default browser (only that site is allowed)."""
+    if not re.fullmatch(r"https://www\.songsterr\.com/[A-Za-z0-9/_\-.]+", body.url):
+        raise HTTPException(400, "Endereço não permitido.")
+    os.startfile(body.url)  # type: ignore[attr-defined]
+    return {"ok": True}
+
+
 class ExportBody(BaseModel):
     gains: dict[str, float] = Field(default_factory=dict)
     speed: float = Field(1.0, ge=0.5, le=1.5)

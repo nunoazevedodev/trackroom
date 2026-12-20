@@ -48,7 +48,18 @@ function upload(url: string, form: FormData, onProgress: (f: number) => void) {
   });
 }
 
+export interface TabEvent { t: number; d: number; n: [number, number][] }
+export interface TabData {
+  status: "done" | "working" | "error";
+  error?: string;
+  tuning: string;
+  tracks: { stem: string; name: string; events: TabEvent[] }[];
+}
+
 export const api = {
+  tabs: (id: string) => req<TabData>(`/api/songs/${id}/tabs`),
+  songsterr: (id: string) => req<{ url: string | null }>(`/api/songs/${id}/songsterr`),
+  openExternal: (url: string) => req<unknown>("/api/open-url", json("POST", { url })),
   system: () => req<SystemInfo>("/api/system"),
   songs: (q?: string) => req<Song[]>(q ? `/api/songs?q=${encodeURIComponent(q)}` : "/api/songs"),
   playlists: () => req<Folder[]>("/api/playlists"),

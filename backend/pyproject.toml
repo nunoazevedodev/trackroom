@@ -21,10 +21,18 @@ dependencies = [
     "beartype>=0.23.1",
     "rotary-embedding-torch>=0.6,<0.7",
     "python-stretch>=0.3.1",
+    "onnxruntime>=1.32.0",
+    "pretty-midi>=0.2.11.post0",
+    "mir-eval>=0.8.2",
+    "resampy<0.4.3",
+    "basic-pitch==0.4.0",
+    "setuptools<81",
 ]
 
 [tool.uv]
 package = false
+# Basic Pitch runs on its bundled ONNX model (onnxruntime); never pull TensorFlow.
+override-dependencies = ["tensorflow; sys_platform == 'never'"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu124" }
