@@ -95,7 +95,7 @@ export default function Timeline(p: Props) {
 
   const height = RULER + p.stems.length * LANE;
   const fitPps = p.duration > 0 ? viewW / p.duration : 1;
-  const pps = Math.min(MAX_PPS, Math.max(fitPps, p.zoom ?? fitPps));
+  const pps = fitPps; // always the whole song (zoom controls removed)
   const contentW = Math.max(viewW, Math.floor(p.duration * pps));
   const ppsRef = useRef(pps);
   ppsRef.current = pps;
@@ -331,8 +331,6 @@ export default function Timeline(p: Props) {
     return () => el.removeEventListener("wheel", onWheel);
   });
 
-  const centerX = () => viewW / 2;
-  const playheadX = () => p.getTime() * pps - (scrollRef.current?.scrollLeft ?? 0);
 
   return (
     <div className="tracks" ref={tracksRef}>
@@ -349,17 +347,6 @@ export default function Timeline(p: Props) {
         <ResizeHandle value={p.stripWidth} min={170} max={420} onChange={p.onStripWidth} storageKey="tr.stripWidth" />
       </div>
       <div className="lanes" style={{ height }}>
-        <div className="tl-zoom">
-          <button className="ghost" title="Afastar (Ctrl + roda do mouse)" onClick={() => zoomAround(0.5, centerX())}>−</button>
-          <button className="ghost" title="Mostrar a música inteira" onClick={() => p.onZoom(null)}>Ajustar</button>
-          <button className="ghost" title="Aproximar (Ctrl + roda do mouse)" onClick={() => {
-            const x = playheadX();
-            zoomAround(2, x >= 0 && x <= viewW ? x : centerX());
-          }}>+</button>
-          <span className="zoom-label">{pps >= 100 ? `${Math.round(pps)} px/s` : `${(viewW / pps).toFixed(0)} s`}</span>
-          <button className={`ghost ${p.follow ? "active" : ""}`} title="Seguir a reprodução (a timeline rola junto com o cursor)"
-            onClick={() => p.onFollow(!p.follow)}>Seguir</button>
-        </div>
         <div className="tl-scroll" ref={scrollRef} onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}>
           <div style={{ width: contentW, height }}>
             <div className="tl-canvases" style={{ width: viewW, height }}>
