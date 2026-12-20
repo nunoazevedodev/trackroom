@@ -6,10 +6,10 @@
   Web Animations API on transform/opacity only (GPU-composited, cheap).
 
   Lifecycle (driven from Python, never by a fixed timer):
-    intro  -> logo, orbits and name come in (~1.4 s)
+    intro  -> logo and name come in (~1.4 s)
     idle   -> quiet breathing while the server is still loading
     TR.ready() -> finishes the intro if needed, then fades to black and sets TR.done
-  Interaction: click/tap or Enter/Space on the logo = burst (bars, ring, orbits).
+  Interaction: click/tap or Enter/Space on the logo = burst (bars and a sound wave).
 -->
 <head>
 <meta charset="utf-8" />
@@ -36,25 +36,9 @@
   .stage.leaving { animation: leave .55s var(--ease-out) forwards; }
   @keyframes leave { to { opacity: 0; transform: scale(1.035); filter: blur(2px); } }
 
-  /* ---- field around the logo: orbits (4 stems) + sound rings ---- */
-  .field { position: relative; width: calc(var(--size) * 3.4); height: calc(var(--size) * 3.4); display: grid; place-items: center; }
+  /* ---- field around the logo: sound rings ---- */
+  .field { position: relative; width: calc(var(--size) * 2.4); height: calc(var(--size) * 2.4); display: grid; place-items: center; }
   .field > * { position: absolute; }
-  .orbit {
-    border-radius: 50%; border: 1px solid var(--line);
-    opacity: 0; animation: orbit-in 1.4s var(--ease-out) forwards;
-  }
-  .orbit .dot {
-    position: absolute; top: -2.5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
-    border-radius: 50%; background: var(--ink); box-shadow: 0 0 10px rgba(255, 255, 255, .35);
-  }
-  .o1 { width: 46%; height: 46%; animation-delay: .35s; }
-  .o2 { width: 62%; height: 62%; animation-delay: .45s; }
-  .o3 { width: 80%; height: 80%; animation-delay: .55s; }
-  .o4 { width: 98%; height: 98%; animation-delay: .65s; border-style: dashed; border-color: rgba(255, 255, 255, .06); }
-  .o1 .dot { opacity: .9; } .o2 .dot { opacity: .7; } .o3 .dot { opacity: .55; } .o4 .dot { opacity: .4; width: 4px; height: 4px; }
-  @keyframes orbit-in { from { opacity: 0; transform: scale(.86) } to { opacity: 1; transform: scale(1) } }
-  .spin { position: absolute; inset: 0; border-radius: 50%; }
-
   .ring {
     width: calc(var(--size) * 1.05); height: calc(var(--size) * 1.05); border-radius: 30%;
     border: 1px solid rgba(255, 255, 255, .22); opacity: 0; pointer-events: none;
@@ -112,11 +96,6 @@
 <main class="stage" id="stage" aria-label="TRACK ROOM iniciando">
   <div class="field">
     <span class="ring"></span><span class="ring"></span><span class="ring"></span>
-    <!-- one orbit per separated stem: vocal, bateria, baixo, guitarras -->
-    <div class="orbit o1"><div class="spin" data-period="9"><i class="dot"></i></div></div>
-    <div class="orbit o2"><div class="spin" data-period="14" data-reverse><i class="dot"></i></div></div>
-    <div class="orbit o3"><div class="spin" data-period="21"><i class="dot"></i></div></div>
-    <div class="orbit o4"><div class="spin" data-period="33" data-reverse><i class="dot"></i></div></div>
 
     <div class="logo" id="logo" role="button" tabindex="0" aria-label="TRACK ROOM">
       <!-- Same artwork as frontend/public/favicon.svg -->
@@ -153,16 +132,6 @@
   const INTRO_MS = 1400;
   const started = performance.now();
 
-  // Orbits: continuous rotation via WAAPI so the burst can change their speed smoothly.
-  const orbits = [...document.querySelectorAll(".spin")].map((el) => {
-    const s = +el.dataset.period, dir = el.hasAttribute("data-reverse") ? -1 : 1;
-    const start = Math.random() * 360;
-    return el.animate(
-      [{ transform: `rotate(${start}deg)` }, { transform: `rotate(${start + 360 * dir}deg)` }],
-      { duration: s * 1000, iterations: Infinity },
-    );
-  });
-
   // After the intro, switch the logo to its quiet "breathing" state.
   setTimeout(() => stage.classList.add("idle"), INTRO_MS);
 
@@ -193,15 +162,6 @@
         { duration: 900, delay, easing: "cubic-bezier(.15,.7,.25,1)", fill: "both" },
       ).finished.then(() => ring.remove());
     });
-    // Orbits speed up for a moment, then ease back.
-    const t0 = performance.now();
-    const ease = () => {
-      const p = Math.min(1, (performance.now() - t0) / 1100);
-      const rate = 1 + 7 * Math.pow(1 - p, 2.2);
-      orbits.forEach((a) => (a.playbackRate = rate));
-      if (p < 1) requestAnimationFrame(ease);
-    };
-    ease();
   }
   logo.addEventListener("pointerdown", burst);
   logo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); burst(); } });
