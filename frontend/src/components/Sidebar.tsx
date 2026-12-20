@@ -13,8 +13,6 @@ interface Props {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onNew: () => void;
-  onSearch: () => void;
-  searchActive: boolean;
   onChanged: () => void;
   onDeleted: (id: string) => void;
   onReorderLibrary: (ids: string[]) => void;
@@ -257,7 +255,6 @@ export default function Sidebar(p: Props) {
         <div className="brand"><BrandMark /> TRACK ROOM</div>
         <div className="head-btns">
           <button className="primary" onClick={p.onNew}>+ Importar</button>
-          <button className={p.searchActive ? "active" : ""} onClick={p.onSearch}><Icon name="search" size={12} /> Pesquisar</button>
         </div>
         <input
           className="search"

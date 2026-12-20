@@ -99,11 +99,6 @@ export default function App() {
           setView("import");
           setImportPreset({ preset: null, tab: "audio" });
         }}
-        onSearch={() => {
-          setSelectedId(null);
-          setView("search");
-        }}
-        searchActive={!selected && view === "search"}
         onReorderLibrary={reorderLibrary}
         onSetPlaylist={setPlaylistItems}
         width={sidebarWidth}
