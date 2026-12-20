@@ -12,7 +12,7 @@ interface Props {
 type Result = { name: string; reduced_db: number };
 
 /**
- * Exports the song exactly as the mixer is set now (volumes, mute, solo, master)
+ * Exports the song exactly as set now (volumes, mute, solo, master, key and speed)
  * as a lossless 24-bit WAV, saved in the Downloads folder.
  */
 export default function ExportButton({ song, state }: Props) {
@@ -32,7 +32,7 @@ export default function ExportButton({ song, state }: Props) {
     setError(null);
     try {
       const gains = Object.fromEntries(song.stems.map((s) => [s, effectiveGain(state, s) * (state.master ?? 1)]));
-      setDone(await api.exportMix(song.id, gains));
+      setDone(await api.exportMix(song.id, gains, state.speed ?? 1, state.transpose ?? 0));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -40,7 +40,6 @@ export default function ExportButton({ song, state }: Props) {
     }
   };
 
-  const altered = (state.speed ?? 1) !== 1 || (state.transpose ?? 0) !== 0;
   return (
     <div className="export">
       {done && (
@@ -51,8 +50,7 @@ export default function ExportButton({ song, state }: Props) {
       )}
       {error && <span className="export-msg error">{error}</span>}
       <button className="primary export-btn" disabled={busy} onClick={run} aria-label="Exportar"
-        title={(busy ? "Exportando… " : "Exportar: ") + "baixa a música como está no mixer (volumes, mudo e solo), em WAV 24-bit sem perdas."
-          + (altered ? "\nVelocidade e tom não entram no arquivo: ele sai na velocidade e no tom originais." : "")}>
+        title={(busy ? "Exportando… " : "Exportar: ") + "baixa a música como está: volumes, mudo, solo, tom e velocidade, em WAV 24-bit sem perdas."}>
         <Icon name="export" size={16} className={busy ? "spin-pulse" : undefined} />
       </button>
     </div>

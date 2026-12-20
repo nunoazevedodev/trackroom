@@ -33,3 +33,15 @@ def test_safe_and_unique(tmp_path):
     assert mixdown.safe_name('AC/DC - "Hell?"') == "ACDC - Hell"
     (tmp_path / "x.wav").touch()
     assert mixdown.unique_path(tmp_path, "x").name == "x (2).wav"
+
+
+def test_mix_applies_key_and_speed(tmp_path):
+    t = np.arange(SR * 2) / SR
+    a = np.stack([np.sin(2 * np.pi * 440 * t)] * 2, 1).astype(np.float32) * .3
+    pa = _w(tmp_path / "a.flac", a)
+    info = mixdown.mix({pa: 1.0}, tmp_path / "o.wav", speed=1.25, semitones=3)
+    out, _ = sf.read(str(tmp_path / "o.wav"))
+    assert abs(len(out) - SR * 2 / 1.25) < 10 and abs(info["seconds"] - 1.6) < 0.01
+    seg = out[20000:60000, 0]
+    hz = np.argmax(np.abs(np.fft.rfft(seg))) * SR / len(seg)
+    assert abs(hz - 440 * 2 ** (3 / 12)) < 3

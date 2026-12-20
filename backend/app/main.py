@@ -467,6 +467,8 @@ def stem_file(song_id: str, stem: str) -> FileResponse:
 
 class ExportBody(BaseModel):
     gains: dict[str, float] = Field(default_factory=dict)
+    speed: float = Field(1.0, ge=0.5, le=1.5)
+    transpose: float = Field(0.0, ge=-12, le=12)
 
 
 @app.post("/api/songs/{song_id}/export")
@@ -479,10 +481,18 @@ def export_mix(song_id: str, body: ExportBody) -> dict[str, Any]:
         if not path.exists():
             raise HTTPException(410, "Arquivo da faixa ausente no disco. Use 'Processar novamente'.")
         stems[path] = max(0.0, min(4.0, float(body.gains.get(stem, 0.0))))
-    base = mixdown.safe_name(" - ".join(x for x in (song.get("artist"), song["title"]) if x))
+    base = " - ".join(x for x in (song.get("artist"), song["title"]) if x)
+    tags = []
+    if body.transpose:
+        tags.append(f"tom {body.transpose:+g}")
+    if abs(body.speed - 1) > 1e-6:
+        tags.append(f"{round(body.speed * 100)}%")
+    if tags:
+        base += f" ({', '.join(tags)})"
+    base = mixdown.safe_name(base)
     dst = mixdown.unique_path(mixdown.downloads_dir(), base)
     try:
-        info = mixdown.mix(stems, dst)
+        info = mixdown.mix(stems, dst, body.speed, body.transpose)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception:

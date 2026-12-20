@@ -31,7 +31,19 @@ def unique_path(folder: Path, base: str, ext: str = ".wav") -> Path:
     return p
 
 
-def mix(stems: dict[Path, float], dst: Path) -> dict:
+def _stretch(audio: np.ndarray, sr: int, speed: float, semitones: float) -> np.ndarray:
+    """Key and speed change with Signalsmith Stretch (the same algorithm the player uses
+    live). audio: (frames, 2) float32. Timing stays aligned with the original (latency handled)."""
+    import python_stretch as ps
+
+    st = ps.Signalsmith.Stretch()
+    st.preset(2, sr)
+    st.setTransposeSemitones(float(semitones))
+    st.setTimeFactor(float(speed))
+    return np.ascontiguousarray(st.process(np.ascontiguousarray(audio.T, dtype=np.float32)).T)
+
+
+def mix(stems: dict[Path, float], dst: Path, speed: float = 1.0, semitones: float = 0.0) -> dict:
     """stems: {flac path: linear gain}. Two passes: peak first, then write; if the mix would clip,
     the whole file is scaled down uniformly (no limiter, no change of balance)."""
     active = {p: g for p, g in stems.items() if g > 0}
@@ -53,10 +65,20 @@ def mix(stems: dict[Path, float], dst: Path) -> dict:
             for r in readers:
                 r.close()
 
-    peak = max((float(np.abs(b).max()) for b in blocks()), default=0.0)
-    scale = 0.999 / peak if peak > 0.999 else 1.0
-    with sf.SoundFile(str(dst), "w", sr, 2, subtype="PCM_24", format="WAV") as w:
-        for b in blocks():
-            w.write(b * scale)
+    if abs(speed - 1) > 1e-6 or abs(semitones) > 1e-6:
+        # Whole mix in memory (float32, ~170 MB for 8 min), then key/speed change.
+        audio = _stretch(np.concatenate([b.astype(np.float32) for b in blocks()]), sr, speed, semitones)
+        peak = float(np.abs(audio).max()) if len(audio) else 0.0
+        scale = 0.999 / peak if peak > 0.999 else 1.0
+        with sf.SoundFile(str(dst), "w", sr, 2, subtype="PCM_24", format="WAV") as w:
+            for start in range(0, len(audio), BLOCK):
+                w.write(audio[start:start + BLOCK] * scale)
+        frames = len(audio)
+    else:
+        peak = max((float(np.abs(b).max()) for b in blocks()), default=0.0)
+        scale = 0.999 / peak if peak > 0.999 else 1.0
+        with sf.SoundFile(str(dst), "w", sr, 2, subtype="PCM_24", format="WAV") as w:
+            for b in blocks():
+                w.write(b * scale)
     return {"sample_rate": sr, "seconds": frames / sr,
             "reduced_db": round(float(-20 * np.log10(scale)), 1) if scale < 1 else 0.0}

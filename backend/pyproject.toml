@@ -20,6 +20,7 @@ dependencies = [
     "einops>=0.8.2",
     "beartype>=0.23.1",
     "rotary-embedding-torch>=0.6,<0.7",
+    "python-stretch>=0.3.1",
 ]
 
 [tool.uv]

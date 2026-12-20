@@ -59,8 +59,8 @@ export const api = {
   setLibraryOrder: (ids: string[]) => req<unknown>("/api/library/order", json("PUT", { ids })),
   updateSong: (id: string, patch: SongPatch) => req<Song>(`/api/songs/${id}`, json("PATCH", patch)),
   song: (id: string) => req<Song>(`/api/songs/${id}`),
-  exportMix: (id: string, gains: Record<string, number>) =>
-    req<{ path: string; name: string; reduced_db: number }>(`/api/songs/${id}/export`, json("POST", { gains })),
+  exportMix: (id: string, gains: Record<string, number>, speed = 1, transpose = 0) =>
+    req<{ path: string; name: string; reduced_db: number }>(`/api/songs/${id}/export`, json("POST", { gains, speed, transpose })),
   revealExport: (name: string) => req<unknown>("/api/export/reveal", json("POST", { name })),
   /** Upload with progress callback (fetch has no upload progress, so use XHR). */
   importSong: (file: File, model: string, onProgress: (f: number) => void) => {
