@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { MixerState, Song } from "../types";
 import { effectiveGain } from "./Player";
+import { Icon } from "./ui";
 
 interface Props {
   song: Song;
@@ -49,10 +50,10 @@ export default function ExportButton({ song, state }: Props) {
         </span>
       )}
       {error && <span className="export-msg error">{error}</span>}
-      <button className="primary export-btn" disabled={busy} onClick={run}
-        title={"Baixa a música como está no mixer (volumes, mudo e solo), em WAV 24-bit sem perdas."
+      <button className="primary export-btn" disabled={busy} onClick={run} aria-label="Exportar"
+        title={(busy ? "Exportando… " : "Exportar: ") + "baixa a música como está no mixer (volumes, mudo e solo), em WAV 24-bit sem perdas."
           + (altered ? "\nVelocidade e tom não entram no arquivo: ele sai na velocidade e no tom originais." : "")}>
-        {busy ? "Exportando…" : "Exportar"}
+        <Icon name="export" size={16} className={busy ? "spin-pulse" : undefined} />
       </button>
     </div>
   );

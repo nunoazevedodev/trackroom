@@ -145,6 +145,7 @@ const paths: Record<string, ReactNode> = {
   edit: <path d="M10.5 3l2.5 2.5L6 12.5H3.5V10z" />,
   speed: <><path d="M2.5 11a5.5 5.5 0 1 1 11 0" /><path d="M8 11l3-3.5" /></>,
   key: <><path d="M4 13V5l8-2v8" /><circle cx="3" cy="13" r="1.5" /><circle cx="11" cy="11" r="1.5" /></>,
+  export: <><path d="M8 2.5v8" /><path d="M4.5 7.5 8 11l3.5-3.5" /><path d="M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5" /></>,
 };
 
 export function Icon({ name, size = 16, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
