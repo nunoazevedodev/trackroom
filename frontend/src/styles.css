@@ -428,3 +428,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .pl-menu button:hover:not(:disabled) { background: var(--surface-4); }
 .pl-menu button:disabled { color: var(--muted); cursor: default; }
 .row-actions button.on { color: var(--text); background: var(--surface-4); }
+
+/* ---- entrance: the app fades in from the opening screen's black ---- */
+.app { animation: app-in .6s cubic-bezier(.16, .84, .3, 1) both; }
+@keyframes app-in { from { opacity: 0; transform: scale(.992); } to { opacity: 1; transform: none; } }

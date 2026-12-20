@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<!--
+  TRACK ROOM opening screen (desktop app). Shown by app/desktop.py while the
+  local server starts; self-contained (no network), animated with CSS and the
+  Web Animations API on transform/opacity only (GPU-composited, cheap).
+
+  Lifecycle (driven from Python, never by a fixed timer):
+    intro  -> logo, orbits and name come in (~1.4 s)
+    idle   -> quiet breathing while the server is still loading
+    TR.ready() -> finishes the intro if needed, then fades to black and sets TR.done
+  Interaction: click/tap or Enter/Space on the logo = burst (bars, ring, orbits).
+-->
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TRACK ROOM</title>
+<style>
+  /*__FONT_FACE__*/
+  :root {
+    --bg: #0a0a0a;
+    --ink: #ededed;
+    --muted: #737373;
+    --line: rgba(255, 255, 255, .10);
+    --ease-out: cubic-bezier(.16, .84, .3, 1);
+    --size: clamp(84px, 14vmin, 132px); /* logo size, scales with the window */
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body {
+    display: grid; place-items: center; color: var(--ink); cursor: default; user-select: none;
+    font-family: "Space Grotesk Variable", "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: calc(var(--size) * .42); }
+  .stage.leaving { animation: leave .55s var(--ease-out) forwards; }
+  @keyframes leave { to { opacity: 0; transform: scale(1.035); filter: blur(2px); } }
+
+  /* ---- field around the logo: orbits (4 stems) + sound rings ---- */
+  .field { position: relative; width: calc(var(--size) * 3.4); height: calc(var(--size) * 3.4); display: grid; place-items: center; }
+  .field > * { position: absolute; }
+  .orbit {
+    border-radius: 50%; border: 1px solid var(--line);
+    opacity: 0; animation: orbit-in 1.4s var(--ease-out) forwards;
+  }
+  .orbit .dot {
+    position: absolute; top: -2.5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
+    border-radius: 50%; background: var(--ink); box-shadow: 0 0 10px rgba(255, 255, 255, .35);
+  }
+  .o1 { width: 46%; height: 46%; animation-delay: .35s; }
+  .o2 { width: 62%; height: 62%; animation-delay: .45s; }
+  .o3 { width: 80%; height: 80%; animation-delay: .55s; }
+  .o4 { width: 98%; height: 98%; animation-delay: .65s; border-style: dashed; border-color: rgba(255, 255, 255, .06); }
+  .o1 .dot { opacity: .9; } .o2 .dot { opacity: .7; } .o3 .dot { opacity: .55; } .o4 .dot { opacity: .4; width: 4px; height: 4px; }
+  @keyframes orbit-in { from { opacity: 0; transform: scale(.86) } to { opacity: 1; transform: scale(1) } }
+  .spin { position: absolute; inset: 0; border-radius: 50%; }
+
+  .ring {
+    width: calc(var(--size) * 1.05); height: calc(var(--size) * 1.05); border-radius: 30%;
+    border: 1px solid rgba(255, 255, 255, .22); opacity: 0; pointer-events: none;
+  }
+  .idle .ring { animation: ring 3.6s cubic-bezier(.2, .6, .3, 1) infinite; }
+  .idle .ring:nth-of-type(2) { animation-delay: 1.2s; }
+  .idle .ring:nth-of-type(3) { animation-delay: 2.4s; }
+  @keyframes ring {
+    0% { opacity: 0; transform: scale(1); border-radius: 30%; }
+    12% { opacity: .5; }
+    100% { opacity: 0; transform: scale(2.9); border-radius: 50%; }
+  }
+
+  /* ---- the logo (unchanged artwork) ---- */
+  .logo {
+    position: relative; width: var(--size); height: var(--size); cursor: pointer; outline: none;
+    opacity: 0; transform: scale(.9);
+    animation: logo-in 1.1s var(--ease-out) .1s forwards;
+    transition: filter .3s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .logo:hover { filter: drop-shadow(0 0 18px rgba(255, 255, 255, .08)); }
+  .logo:focus-visible { filter: drop-shadow(0 0 0 2px #fff); }
+  @keyframes logo-in { to { opacity: 1; transform: scale(1); } }
+  .logo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .bar { transform-box: fill-box; transform-origin: center; }
+  .idle .bar { animation: breathe var(--d) ease-in-out var(--delay) infinite alternate; }
+  @keyframes breathe { from { transform: scaleY(1); } to { transform: scaleY(var(--amp)); } }
+  /* light sweeping across the surface, clipped to the tile */
+  .sheen { transform: translateX(-34px); }
+  .idle .sheen { animation: sheen 5.2s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
+  @keyframes sheen { 0% { transform: translateX(-34px); } 38%, 100% { transform: translateX(34px); } }
+
+  /* ---- name ---- */
+  .name {
+    font-weight: 600; font-size: calc(var(--size) * .2); letter-spacing: .62em; padding-left: .62em;
+    color: var(--ink); opacity: 0; clip-path: inset(0 0 100% 0);
+    animation: name-in 1.2s var(--ease-out) .55s forwards;
+  }
+  @keyframes name-in { to { opacity: 1; letter-spacing: .3em; padding-left: .3em; clip-path: inset(0 0 0 0); } }
+  .status {
+    margin-top: calc(var(--size) * -.28); font-size: 12px; letter-spacing: .12em; color: var(--muted);
+    opacity: 0; animation: fade-in .8s ease 1.6s forwards; min-height: 1.2em;
+  }
+  .status::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.6s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
+  @keyframes fade-in { to { opacity: 1; } }
+
+  /* Not tied to prefers-reduced-motion on purpose: WebView2 reports it whenever Windows
+     "Animation effects" is off (a common performance tweak), which would freeze the opening.
+     The motion here is slow, low-contrast and has no flashing. */
+</style>
+</head>
+<body>
+<main class="stage" id="stage" aria-label="TRACK ROOM iniciando">
+  <div class="field">
+    <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+    <!-- one orbit per separated stem: vocal, bateria, baixo, guitarras -->
+    <div class="orbit o1"><div class="spin" data-period="9"><i class="dot"></i></div></div>
+    <div class="orbit o2"><div class="spin" data-period="14" data-reverse><i class="dot"></i></div></div>
+    <div class="orbit o3"><div class="spin" data-period="21"><i class="dot"></i></div></div>
+    <div class="orbit o4"><div class="spin" data-period="33" data-reverse><i class="dot"></i></div></div>
+
+    <div class="logo" id="logo" role="button" tabindex="0" aria-label="TRACK ROOM">
+      <!-- Same artwork as frontend/public/favicon.svg -->
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <clipPath id="tile"><rect x="0.5" y="0.5" width="23" height="23" rx="6" /></clipPath>
+          <linearGradient id="light" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0" />
+            <stop offset=".5" stop-color="#fff" stop-opacity=".13" />
+            <stop offset="1" stop-color="#fff" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#141414" stroke="#ffffff" stroke-opacity=".35" />
+        <g clip-path="url(#tile)"><g transform="rotate(20 12 12)"><rect class="sheen" x="-6" y="-6" width="10" height="36" fill="url(#light)" /></g></g>
+        <g fill="#eeeeee">
+          <rect class="bar" style="--d:1.7s;--delay:-.4s;--amp:.78" x="4" y="9" width="2" height="6" rx="1" />
+          <rect class="bar" style="--d:2.3s;--delay:-1.1s;--amp:1.12" x="7.5" y="6" width="2" height="12" rx="1" />
+          <rect class="bar" style="--d:1.9s;--delay:-.2s;--amp:.86" x="11" y="4" width="2" height="16" rx="1" />
+          <rect class="bar" style="--d:2.6s;--delay:-1.6s;--amp:1.16" x="14.5" y="7" width="2" height="10" rx="1" />
+          <rect class="bar" style="--d:2.1s;--delay:-.9s;--amp:.8" x="18" y="8.5" width="2" height="7" rx="1" />
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="name">TRACK ROOM</div>
+  <div class="status" id="status">Iniciando</div>
+</main>
+
+<script>
+(() => {
+  const stage = document.getElementById("stage");
+  const logo = document.getElementById("logo");
+  const field = logo.parentElement;
+  const INTRO_MS = 1400;
+  const started = performance.now();
+
+  // Orbits: continuous rotation via WAAPI so the burst can change their speed smoothly.
+  const orbits = [...document.querySelectorAll(".spin")].map((el) => {
+    const s = +el.dataset.period, dir = el.hasAttribute("data-reverse") ? -1 : 1;
+    const start = Math.random() * 360;
+    return el.animate(
+      [{ transform: `rotate(${start}deg)` }, { transform: `rotate(${start + 360 * dir}deg)` }],
+      { duration: s * 1000, iterations: Infinity },
+    );
+  });
+
+  // After the intro, switch the logo to its quiet "breathing" state.
+  setTimeout(() => stage.classList.add("idle"), INTRO_MS);
+
+  // ---- interaction: burst ----
+  let lastBurst = 0;
+  function burst() {
+    const now = performance.now();
+    if (now - lastBurst < 250 || stage.classList.contains("leaving")) return;
+    lastBurst = now;
+    // Bars jump like a meter hit by a transient, each with its own height and timing.
+    [...logo.querySelectorAll(".bar")].forEach((bar, i) => {
+      const peak = [1.45, 1.25, 1.12, 1.3, 1.5][i];
+      bar.animate(
+        [{ transform: "scaleY(1)" }, { transform: `scaleY(${peak})`, offset: .25 }, { transform: "scaleY(.82)", offset: .6 }, { transform: "scaleY(1)" }],
+        { duration: 520 + i * 40, delay: i * 18, easing: "cubic-bezier(.2,.7,.2,1)", composite: "replace" },
+      );
+    });
+    // The tile gives a little under the finger.
+    logo.animate([{ transform: "scale(1)" }, { transform: "scale(.95)", offset: .3 }, { transform: "scale(1)" }],
+      { duration: 380, easing: "cubic-bezier(.3,.7,.2,1)" });
+    // One strong wave + a softer echo.
+    [0, 140].forEach((delay, k) => {
+      const ring = document.createElement("span");
+      ring.className = "ring";
+      field.insertBefore(ring, logo);
+      ring.animate(
+        [{ opacity: k ? .35 : .7, transform: "scale(1)", borderRadius: "30%" }, { opacity: 0, transform: `scale(${k ? 2.6 : 3.2})`, borderRadius: "50%" }],
+        { duration: 900, delay, easing: "cubic-bezier(.15,.7,.25,1)", fill: "both" },
+      ).finished.then(() => ring.remove());
+    });
+    // Orbits speed up for a moment, then ease back.
+    const t0 = performance.now();
+    const ease = () => {
+      const p = Math.min(1, (performance.now() - t0) / 1100);
+      const rate = 1 + 7 * Math.pow(1 - p, 2.2);
+      orbits.forEach((a) => (a.playbackRate = rate));
+      if (p < 1) requestAnimationFrame(ease);
+    };
+    ease();
+  }
+  logo.addEventListener("pointerdown", burst);
+  logo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); burst(); } });
+
+  // ---- lifecycle API used by app/desktop.py ----
+  window.TR = {
+    done: false,
+    status(text) { document.getElementById("status").textContent = text; },
+    ready() {
+      if (this._readyCalled) return;
+      this._readyCalled = true;
+      const wait = Math.max(0, INTRO_MS - (performance.now() - started)); // let the intro finish, nothing more
+      setTimeout(() => {
+        stage.classList.add("leaving");
+        const onEnd = (e) => { if (e.target === stage) { this.done = true; stage.removeEventListener("animationend", onEnd); } };
+        stage.addEventListener("animationend", onEnd);
+        setTimeout(() => { this.done = true; }, 900); // safety net
+      }, wait);
+    },
+  };
+})();
+</script>
+</body>
+</html>

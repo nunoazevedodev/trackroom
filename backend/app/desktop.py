@@ -24,15 +24,23 @@ URL = f"http://127.0.0.1:{PORT}"
 TITLE = "TRACK ROOM"
 APP_ID = "TrackRoom.Desktop"
 
-LOADING_HTML = """<!doctype html><html><body style="margin:0;height:100vh;display:grid;place-items:center;
-background:#0a0a0a;color:#a8a8a8;font:14px 'Segoe UI',system-ui,sans-serif">
-<div style="text-align:center"><svg width="56" height="56" viewBox="0 0 24 24">
-<rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#141414" stroke="#fff" stroke-opacity=".35"/>
-<g fill="#eee"><rect x="4" y="9" width="2" height="6" rx="1"/><rect x="7.5" y="6" width="2" height="12" rx="1"/>
-<rect x="11" y="4" width="2" height="16" rx="1"/><rect x="14.5" y="7" width="2" height="10" rx="1"/>
-<rect x="18" y="8.5" width="2" height="7" rx="1"/></g></svg>
-<div style="margin-top:14px;letter-spacing:.2em;color:#ededed;font-weight:600">TRACK ROOM</div>
-<div style="margin-top:8px">Iniciando…</div></div></body></html>"""
+SPLASH_FILE = Path(__file__).with_name("splash.html")
+FONT_DIR = ROOT / "frontend" / "dist" / "assets"
+
+
+def splash_html() -> str:
+    """Opening screen, with the app's own Space Grotesk embedded (the server that
+    serves the font isn't up yet while the splash is showing)."""
+    html = SPLASH_FILE.read_text(encoding="utf-8")
+    fonts = sorted(FONT_DIR.glob("space-grotesk-latin-wght-normal-*.woff2"))
+    if fonts:
+        import base64
+
+        data = base64.b64encode(fonts[0].read_bytes()).decode("ascii")
+        face = ("@font-face { font-family: 'Space Grotesk Variable'; font-weight: 300 700; font-display: block; "
+                f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}")
+        html = html.replace("/*__FONT_FACE__*/", face, 1)
+    return html
 
 user32 = ctypes.windll.user32 if sys.platform == "win32" else None
 
@@ -67,14 +75,24 @@ def single_instance() -> bool:
     """False if another TRACK ROOM window is already open (then bring it to front)."""
     if not user32:
         return True
-    ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\TrackRoomDesktopApp")
-    if ctypes.windll.kernel32.GetLastError() != 183:  # ERROR_ALREADY_EXISTS
-        return True
-    hwnd = own_window(any_instance=True)
-    if hwnd:
-        user32.ShowWindow(ctypes.c_void_p(hwnd), 9)  # SW_RESTORE
-        user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
-    return False
+    k32 = ctypes.windll.kernel32
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    # If the lock exists but no TRACK ROOM window is showing, the previous app is still
+    # shutting down (e.g. reopened right after closing): wait for it instead of quitting.
+    deadline = time.monotonic() + 10
+    while True:
+        handle = k32.CreateMutexW(None, False, "Local\\TrackRoomDesktopApp")
+        if k32.GetLastError() != 183:  # ERROR_ALREADY_EXISTS
+            return True  # the handle stays open for the life of this process
+        hwnd = own_window(any_instance=True)
+        if hwnd:
+            user32.ShowWindow(ctypes.c_void_p(hwnd), 9)  # SW_RESTORE
+            user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
+            return False
+        k32.CloseHandle(ctypes.c_void_p(handle))
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.3)
 
 
 def own_window(any_instance: bool = False) -> int | None:
@@ -165,22 +183,37 @@ def main() -> None:
         server.start()
 
     window = webview.create_window(
-        TITLE, html=LOADING_HTML, width=1440, height=900, min_size=(1000, 620),
+        TITLE, html=splash_html(), width=1440, height=900, min_size=(1000, 620), maximized=True,
         background_color="#0a0a0a", text_select=True,
     )
 
+    def js(code: str):
+        try:
+            return window.evaluate_js(code)
+        except Exception:  # page not ready / window closing
+            return None
+
     def boot() -> None:
         set_window_icon()
-        # PyTorch/GPU detection can take a while on a busy PC: wait up to 5 minutes.
-        deadline = time.monotonic() + 300
-        while time.monotonic() < deadline:
+        # Wait for the real startup (PyTorch/GPU detection can take a while on a busy PC):
+        # the splash idles meanwhile. No artificial delay once the server answers.
+        started = time.monotonic()
+        hinted = False
+        while time.monotonic() - started < 300:
             if healthy():
+                # Let the splash finish its intro (if still running) and fade out, then swap.
+                js("window.TR && TR.ready()")
+                until = time.monotonic() + 3
+                while time.monotonic() < until and not js("!!(window.TR && TR.done)"):
+                    time.sleep(0.05)
                 window.load_url(URL)
-                window.maximize()
                 return
             if server is not None and (server.error or not server.is_alive()):
                 break
-            time.sleep(0.5)
+            if not hinted and time.monotonic() - started > 6:
+                hinted = True
+                js("window.TR && TR.status('Carregando o motor de IA')")
+            time.sleep(0.25)
         tail = ""
         try:
             tail = "\n".join(LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines()[-12:])
