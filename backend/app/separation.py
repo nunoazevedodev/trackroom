@@ -217,20 +217,26 @@ def _merge_into(merged: dict, src: str, dst: str, out_dir: Path, sr: int) -> dic
     return merged
 
 
-def _split_guitar(merged: dict, out_dir: Path, sr: int, device: str, progress: ProgressFn) -> dict:
-    """guitar -> guitar_rhythm + guitar_lead. On any failure keep the single guitar stem."""
+def _split_guitar(merged: dict, out_dir: Path, sr: int, device: str, progress: ProgressFn,
+                  refined: bool = False) -> dict:
+    """guitar -> guitar_rhythm + guitar_lead. On any failure keep the single guitar stem.
+    refined: re-estimate both with joint soft masks (less solo left in the rhythm track)."""
     from . import guitar_split
+
+    def run(dev: str):
+        lead, rhythm = guitar_split.split(guitar, dev, progress)
+        return guitar_split.refine(guitar, lead, 2.0) if refined else (lead, rhythm)
 
     g_path = merged["guitar"][0]
     try:
         guitar, _ = sf.read(str(g_path), dtype="float32", always_2d=True)
         try:
-            lead, rhythm = guitar_split.split(guitar, device, progress)
+            lead, rhythm = run(device)
         except Exception as exc:
             if device != "cuda" or not _is_gpu_failure(exc):
                 raise
             log.warning("guitar split on GPU failed (%s); retrying on CPU", exc)
-            lead, rhythm = guitar_split.split(guitar, "cpu", progress)
+            lead, rhythm = run("cpu")
     except Exception:
         log.exception("lead/rhythm guitar split failed; keeping a single guitar stem")
         return merged
@@ -244,6 +250,34 @@ def _split_guitar(merged: dict, out_dir: Path, sr: int, device: str, progress: P
     return merged
 
 
+def _run_sw(src_wav: Path, stems: list[str], out_dir: Path, sr: int, device: str,
+            progress: ProgressFn) -> tuple[str, dict[str, tuple[Path, float, float]]]:
+    """BS-RoFormer SW pass; keeps only `stems`. Accumulates on disk (memmap) to spare RAM."""
+    from . import roformer_sep
+
+    mix, _ = sf.read(str(src_wav), dtype="float32", always_2d=True)
+    for attempt_device in ([device, "cpu"] if device == "cuda" else [device]):
+        try:
+            with roformer_sep.tempdir(out_dir) as tmp:
+                out = roformer_sep.separate_sw(mix, attempt_device, progress, workdir=Path(tmp))
+                parts = {}
+                for stem in stems:
+                    data = np.array(out[stem], dtype=np.float32)  # copy: detach from the memmap
+                    path = out_dir / f"sw-{stem}.f32.wav"
+                    sf.write(str(path), data, sr, subtype="FLOAT")
+                    parts[stem] = (path, 1.0, float(np.abs(data).max()))
+                    del data
+                del out
+                gc.collect()  # release the memmap before the temp dir is removed (Windows locks it)
+            return attempt_device, parts
+        except Exception as exc:
+            if attempt_device != "cuda" or not _is_gpu_failure(exc):
+                raise
+            log.warning("BS-RoFormer SW on GPU failed (%s); retrying on CPU", exc)
+            torch.cuda.empty_cache()
+    raise RuntimeError("unreachable")
+
+
 def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progress: ProgressFn) -> tuple[dict[str, Path], str]:
     """Separate `src_wav` into stems in `out_dir`. Returns ({stem: path}, device_used)."""
     plan = model_plan(model_name)
@@ -252,13 +286,24 @@ def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progres
 
     # contributions[stem] = [(temp file, weight, peak)], in the order networks run.
     contributions: dict[str, list[tuple[Path, float, float]]] = {}
-    post = MODELS.get(model_name, {}).get("post", [])
-    share = 0.8 if "split_guitar" in post else 1.0  # rest of the bar = guitar split
+    spec = MODELS.get(model_name, {})
+    post = spec.get("post", [])
+    sw_stems = spec.get("roformer_sw", [])
+    splits = any(p.startswith("split_guitar") for p in post)
+    # Progress bar shares: Demucs networks, then BS-RoFormer SW (slowest), then the guitar split.
+    d_end = 0.3 if sw_stems else (0.8 if splits else 1.0)
+    sw_end = 0.88 if sw_stems else d_end
     for k, (sig, weights, allowed) in enumerate(plan):
         device, parts = _run_network(sig, weights, allowed, src_wav, out_dir, f"part{k}", device,
-                                     lambda f, k=k: progress(share * (k + f) / len(plan)))
+                                     lambda f, k=k: progress(d_end * (k + f) / len(plan)))
         for stem, part in parts.items():
             contributions.setdefault(stem, []).append(part)
+    if sw_stems:
+        device, parts = _run_sw(src_wav, sw_stems, out_dir, sr, device,
+                                lambda f: progress(d_end + (sw_end - d_end) * f))
+        for stem, part in parts.items():
+            contributions.setdefault(stem, []).append(part)
+    share = sw_end
 
     # Weighted average when several networks produce the same stem (a single
     # contribution per stem for all models currently offered).
@@ -288,8 +333,9 @@ def separate(src_wav: Path, out_dir: Path, model_name: str, device: str, progres
         raise RuntimeError("Nenhuma faixa foi gerada pelo modelo.")
     if "merge_piano_into_other" in post:
         merged = _merge_into(merged, "piano", "other", out_dir, sr)
-    if "split_guitar" in post and "guitar" in merged:
-        merged = _split_guitar(merged, out_dir, sr, device, lambda f: progress(share + (1 - share) * f))
+    if splits and "guitar" in merged:
+        merged = _split_guitar(merged, out_dir, sr, device, lambda f: progress(share + (1 - share) * f),
+                               refined="split_guitar_refined" in post)
 
     # Float WAV -> 24-bit FLAC with one shared headroom gain (no clipping, relative mix preserved).
     peak = max(pk for _, pk in merged.values())

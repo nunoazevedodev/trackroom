@@ -8,3 +8,5 @@ deprecation warning from the dependency version required by audio-separator.
 Model weights are not included.
 
 TRACK ROOM change: attend.py falls back to sdpa_kernel() without set_priority on torch < 2.6.
+
+TRACK ROOM: bs_roformer.py vendored from the same MSST revision (import made relative); bs_roformer_sw.yaml is the unmodified config of the BS-RoFormer SW 6-stem checkpoint (weights not included; licence of the weights unknown).

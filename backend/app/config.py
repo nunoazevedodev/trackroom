@@ -64,6 +64,21 @@ MODELS["full6"] = {
     "parts": [("htdemucs_ft", ["vocals", "drums", "bass"]), ("htdemucs_6s", ["guitar", "piano", "other"])],
     "post": ["merge_piano_into_other", "split_guitar"],
 }
+# New engine (validated against full6 in tools/eval_separation.py): guitar, piano and
+# "other" from BS-RoFormer SW (guitar SDR 9.05 on MVSep vs. the weaker htdemucs_6s guitar),
+# vocals/drums/bass still from htdemucs_ft, and the lead/rhythm split refined with joint masks.
+MODELS["full6_sw"] = {
+    "label": "Máxima qualidade (6 faixas)",
+    "description": (
+        "Guitarra base, guitarra solo, vocal, bateria, baixo e outros. Vocal, bateria e baixo do htdemucs_ft; "
+        "guitarra, piano e outros do BS-RoFormer SW; guitarra dividida em base e solo (Mel-Band RoFormer) "
+        "com refinamento conjunto por máscaras."
+    ),
+    "stems": ["guitar_rhythm", "guitar_lead", "vocals", "drums", "bass", "other"],
+    "parts": [("htdemucs_ft", ["vocals", "drums", "bass"])],
+    "roformer_sw": ["guitar", "piano", "other"],
+    "post": ["merge_piano_into_other", "split_guitar_refined"],
+}
 OFFERED_MODELS = ["full6"]
 DEFAULT_MODEL = "full6"
 
