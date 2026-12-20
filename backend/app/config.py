@@ -79,8 +79,8 @@ MODELS["full6_sw"] = {
     "roformer_sw": ["guitar", "piano", "other"],
     "post": ["merge_piano_into_other", "split_guitar_refined"],
 }
-OFFERED_MODELS = ["full6"]
-DEFAULT_MODEL = "full6"
+OFFERED_MODELS = ["full6_sw"]
+DEFAULT_MODEL = "full6_sw"
 
 for d in (DATA_DIR, SONGS_DIR):
     d.mkdir(parents=True, exist_ok=True)

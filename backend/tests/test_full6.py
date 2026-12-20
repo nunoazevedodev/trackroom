@@ -13,7 +13,8 @@ def _wav(path, data):
 
 
 def test_full6_is_the_only_offered_and_default():
-    assert config.OFFERED_MODELS == ["full6"] and config.DEFAULT_MODEL == "full6"
+    assert config.OFFERED_MODELS == ["full6_sw"] and config.DEFAULT_MODEL == "full6_sw"
+    assert config.MODELS["full6_sw"]["stems"] == config.MODELS["full6"]["stems"]
     assert config.MODELS["full6"]["stems"] == ["guitar_rhythm", "guitar_lead", "vocals", "drums", "bass", "other"]
 
 

@@ -45,7 +45,7 @@ export default function ImportPanel({ system, onImported, preset = null, initial
 
   const exts = system?.accepted_extensions ?? [];
   // Always the best pipeline the server offers (one option: maximum quality, 6 tracks).
-  const chosenModel = system?.default_model ?? "full6";
+  const chosenModel = system?.default_model ?? "full6_sw";
 
   const handleFiles = async (files: FileList | File[]) => {
     const msgs: typeof messages = [];

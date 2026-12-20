@@ -30,7 +30,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 
 | | |
 |---|---|
-| 🎚️ **Separação com IA** | Sempre em máxima qualidade, em 6 faixas: **guitarra base**, **guitarra solo**, vocal, bateria, baixo e outros (Demucs v4 + Mel-Band RoFormer). |
+| 🎚️ **Separação com IA** | Sempre em máxima qualidade, em 6 faixas: **guitarra base**, **guitarra solo**, vocal, bateria, baixo e outros (BS-RoFormer SW + Demucs v4 + Mel-Band RoFormer). |
 | 🎼 **Tom e BPM** | Detecta a tonalidade e o andamento, com nível de confiança e alternativas. |
 | ⏩ **Velocidade e tom** | Mude a velocidade sem mudar o tom (50–150%) e o tom sem mudar a velocidade (±12 semitons). |
 | 🥁 **Metrônomo nas batidas** | Segue as batidas reais da gravação, entrando no tempo certo da música. |
@@ -38,7 +38,6 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 | 🎛️ **Mixer** | Volume, mudo e solo por instrumento, com medidor de nível. |
 | 📚 **Biblioteca e playlists** | Organizada por banda, com capas dos discos automáticas e playlists com ordem livre. |
 | ▶️ **Importar do YouTube** | Cole o link do vídeo, informe música e banda, e a separação começa sozinha. |
-| 🔍 **Pesquisa** | Encontre música, artista e álbum no MusicBrainz e importe com os dados preenchidos. |
 | 🖥️ **App de PC** | Janela própria, sem navegador. Tudo roda no seu computador, sem conta e sem nuvem. |
 
 ## Instalação
@@ -60,9 +59,9 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 | Sistema | Windows 10 ou 11 (64 bits) | Windows 11 |
 | Memória | 8 GB de RAM | 16 GB |
 | Placa de vídeo | Não precisa (usa o processador, mais lento) | NVIDIA com 4 GB ou mais (ex.: GTX 1650) |
-| Disco | 8 GB livres | SSD |
+| Disco | 10 GB livres | SSD |
 
-Tempo para separar uma música de 4 minutos: cerca de 1–2 min com GPU NVIDIA, e alguns minutos só no processador.
+Tempo para separar uma música de 4 minutos: cerca de 8–10 min com uma GPU NVIDIA de 4 GB (GTX 1650); só no processador, bem mais (pode passar de 1 hora).
 
 ## Como usar
 
@@ -74,17 +73,34 @@ Tempo para separar uma música de 4 minutos: cerca de 1–2 min com GPU NVIDIA, 
 
 As músicas, as faixas separadas e as playlists ficam na pasta `data` do projeto. Para levar a biblioteca para outro PC, copie essa pasta.
 
-## Guitarra base × solo
+## Motor de separação
 
-A guitarra é separada da música pelo Demucs (htdemucs_6s) e depois dividida por um modelo comunitário
-**Mel-Band RoFormer "lead/rhythm guitar"** (checkpoint de *listra92*, o mesmo usado pelo projeto aberto
-[Sound Razor](https://github.com/pedromtcosta/sound-razor)): o modelo extrai a guitarra solo, e a base é o
-restante (`base = guitarra − solo`), então as duas somadas são exatamente a guitarra original.
+Cada música importada passa por três modelos, todos rodando no seu PC:
 
-- Os pesos (~321 MB) são baixados no primeiro uso para `%USERPROFILE%\.cache\trackroom`, conferidos por SHA-256
-  e carregados só como tensores (`weights_only`). A autoria e a licença desses pesos **não são verificadas**.
-- É um modelo de IA, não mágica: em trechos com as duas guitarras tocando forte juntas pode haver vazamento
-  de uma na outra. Se o download falhar, a música é separada normalmente com uma faixa única de guitarra.
+| Faixa | Modelo |
+|---|---|
+| Vocal, bateria, baixo | **Demucs v4 `htdemucs_ft`** (4 redes especialistas) |
+| Guitarra, piano, outros | **BS-RoFormer SW** (6 fontes; 1º no ranking de guitarra do MVSep, SDR ≈ 9,05). O piano é somado em "Outros" |
+| Guitarra base × solo | **Mel-Band RoFormer "lead/rhythm guitar"** (checkpoint de *listra92*, usado pelo projeto [Sound Razor](https://github.com/pedromtcosta/sound-razor)) + **refinamento conjunto por máscaras** |
+
+**Por que a guitarra base não é só "guitarra − solo":** o modelo estima só a guitarra solo. Na subtração pura,
+todo trecho de solo que o modelo deixa passar cai na base. No refinamento, base e solo são recalculadas juntas a
+partir do espectro da guitarra: cada ponto tempo-frequência vai para a guitarra que claramente predomina ali,
+usando a fase e o estéreo originais (sem filtros nem gates). Base + solo continuam somando exatamente a guitarra.
+
+**Comparação com o motor anterior** (Demucs `htdemucs_6s` + subtração), medida com `backend/tools/eval_separation.py`
+em misturas com resposta conhecida:
+
+- guitarra elétrica extraída da mistura: **9,28 dB** de SDR contra 7,25 dB (cerca de 37% menos erro);
+- solo que sobra na faixa de guitarra base: cerca de 13% menos;
+- numa música real (Highway to Hell), a correlação entre as faixas de base e solo caiu de 0,35–0,45 para 0,06–0,25,
+  e nas partes sem solo a faixa de solo ficou praticamente muda.
+
+Limites: o vazamento entre base e solo diminui mas não some (o modelo de base/solo é o elo mais fraco), e a
+separação leva uns 8–10 minutos para uma música de 4 minutos numa GTX 1650. Os pesos do BS-RoFormer SW
+(~700 MB) e do modelo de base/solo (~321 MB) são baixados no primeiro uso para `%USERPROFILE%\.cache\trackroom`,
+conferidos por SHA-256 e carregados só como tensores (`weights_only`). **A autoria e a licença desses pesos não são
+declaradas/verificadas.** Se o modelo de base/solo falhar, a música sai com uma faixa única de guitarra.
 
 ## Privacidade e direitos
 
