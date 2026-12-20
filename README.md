@@ -109,7 +109,7 @@ declaradas/verificadas.** Se o modelo de base/solo falhar, a música sai com uma
 
 ## Créditos
 
-[Demucs](https://github.com/facebookresearch/demucs) (separação) · [librosa](https://librosa.org) (análise) · [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (velocidade e tom) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [MusicBrainz](https://musicbrainz.org) · [pywebview](https://pywebview.flowrl.com) · fonte [Space Grotesk](https://github.com/floriankarsten/space-grotesk)
+[Demucs](https://github.com/facebookresearch/demucs) (separação) · [librosa](https://librosa.org) (análise) · [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (velocidade e tom) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [MusicBrainz](https://musicbrainz.org) · [pywebview](https://pywebview.flowrl.com) · fonte [Jost](https://github.com/indestructible-type/Jost)
 
 <div align="center">
 <br />

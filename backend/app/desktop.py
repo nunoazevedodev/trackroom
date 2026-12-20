@@ -29,15 +29,15 @@ FONT_DIR = ROOT / "frontend" / "dist" / "assets"
 
 
 def splash_html() -> str:
-    """Opening screen, with the app's own Space Grotesk embedded (the server that
+    """Opening screen, with the app's own Jost embedded (the server that
     serves the font isn't up yet while the splash is showing)."""
     html = SPLASH_FILE.read_text(encoding="utf-8")
-    fonts = sorted(FONT_DIR.glob("space-grotesk-latin-wght-normal-*.woff2"))
+    fonts = sorted(FONT_DIR.glob("jost-latin-wght-normal-*.woff2"))
     if fonts:
         import base64
 
         data = base64.b64encode(fonts[0].read_bytes()).decode("ascii")
-        face = ("@font-face { font-family: 'Space Grotesk Variable'; font-weight: 300 700; font-display: block; "
+        face = ("@font-face { font-family: 'Jost Variable'; font-weight: 100 900; font-display: block; "
                 f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}")
         html = html.replace("/*__FONT_FACE__*/", face, 1)
     return html
