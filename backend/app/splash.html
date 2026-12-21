@@ -246,7 +246,7 @@
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
       ribbonPoint(p, t, tmp);
-      let x = tmp.x, y = tmp.y, inLogo = 0;
+      let x = tmp.x, y = tmp.y;
       let size = p.size * (0.6 + tmp.s * 1.1);
       // depth: farther = dimmer and smaller (no hard edges)
       let alpha = p.glow * Math.min(1, Math.max(0.06, 0.3 + tmp.s * 0.75));
@@ -282,9 +282,8 @@
           const bend = Math.sin(k * Math.PI) * (p.drift - Math.PI) * 8;
           x = x + (tx - x) * k + bend;
           y = y + (ty - y) * k - Math.abs(bend) * 0.3;
-          size = size + ((q.edge ? 0.85 : 0.9) - size) * k;
+          // same dot size and glow as in the waves (only brightness changes)
           alpha = alpha + ((q.edge ? 0.75 : 0.95) - alpha) * k;
-          inLogo = k;
         }
       } else if (m > 0) {
         alpha *= 1 - ease(m) * 0.62; // the waves stay behind the symbol, dimmer, still moving
@@ -299,7 +298,7 @@
       }
       if (alpha <= 0.01) continue;
       ctx.globalAlpha = Math.min(1, alpha);
-      const d = size * (4.2 - inLogo * 1.4); // soft halo; tighter once a dot sits in the symbol
+      const d = size * 4.2; // soft halo, identical for wave and symbol dots
       ctx.drawImage(SPRITES[p.sprite], x - d / 2, y - d / 2, d, d);
     }
     ctx.globalAlpha = 1;
