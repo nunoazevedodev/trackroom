@@ -148,7 +148,7 @@
     // tile outline (rounded square, rx 6), evenly spaced dots
     const perim = [];
     const R = 6, a = 0.5, b = 23.5;
-    const NP = 300;
+    const NP = 140; // sparse: each dot reads as a particle, like in the waves
     for (let k = 0; k < NP; k++) {
       const t = k / NP * 4;
       const side = Math.floor(t), f = t - side;
@@ -160,18 +160,18 @@
       else if (side === 1) { if (d < straight) { x = b; y = a + R + d; } else [x, y] = arc(b - R, b - R, 0, d - straight); }
       else if (side === 2) { if (d < straight) { x = b - R - d; y = b; } else [x, y] = arc(a + R, b - R, Math.PI / 2, d - straight); }
       else { if (d < straight) { x = a; y = b - R - d; } else [x, y] = arc(a + R, a + R, Math.PI, d - straight); }
-      perim.push({ x: x + (Math.random() - 0.5) * 0.4, y: y + (Math.random() - 0.5) * 0.4, bar: -1, edge: 1 });
+      perim.push({ x: x + (Math.random() - 0.5) * 0.55, y: y + (Math.random() - 0.5) * 0.55, bar: -1, edge: 1 });
     }
     T.push(...perim);
     // bars: filled with a jittered grid of dots (rounded ends)
     BARS.forEach(([bx, by, bh], bi) => {
       // dotted grid inside each bar (3 columns, ~5 dots per unit), slightly jittered
       // tidy dotted grid inside each bar: 3 columns, dots every 0.2 units, rounded ends
-      for (let yy = by + 0.3; yy <= by + bh - 0.3 + 1e-6; yy += 0.2) {
+      for (let yy = by + 0.35; yy <= by + bh - 0.35 + 1e-6; yy += 0.42 + Math.random() * 0.12) {
         const endDist = Math.min(yy - by, by + bh - yy); // rounded caps: narrower near the ends
-        for (const cx of endDist < 0.6 ? [1.0] : [0.5, 1.0, 1.5]) {
+        for (const cx of endDist < 0.7 ? [1.0] : [0.55, 1.45]) {
           // a little disorder, so it still reads as particles, not a stamped icon
-          T.push({ x: bx + cx + (Math.random() - 0.5) * 0.35, y: yy + (Math.random() - 0.5) * 0.3, bar: bi, edge: 0, by, bh });
+          T.push({ x: bx + cx + (Math.random() - 0.5) * 0.5, y: yy + (Math.random() - 0.5) * 0.35, bar: bi, edge: 0, by, bh });
         }
       }
     });
