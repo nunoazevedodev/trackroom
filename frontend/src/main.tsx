@@ -17,3 +17,13 @@ const render = () =>
 Promise.all([document.fonts.load('400 12px "Jost Variable"'), document.fonts.load('800 12px "Jost Variable"')])
   .catch(() => undefined)
   .finally(render);
+
+// Desktop app: F11 switches between full screen and a normal window.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "F11") return;
+  const api = (window as unknown as { pywebview?: { api?: { toggle_fullscreen?: () => void } } }).pywebview?.api;
+  if (api?.toggle_fullscreen) {
+    e.preventDefault();
+    api.toggle_fullscreen();
+  }
+});

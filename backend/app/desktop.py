@@ -182,9 +182,16 @@ def main() -> None:
         server = ServerThread()
         server.start()
 
+    class Api:
+        """Exposed to the page as window.pywebview.api (F11 toggles full screen)."""
+
+        def toggle_fullscreen(self) -> None:
+            window.toggle_fullscreen()
+
+    # Opens in full screen (no title bar/taskbar); F11 switches to a normal window and back.
     window = webview.create_window(
         TITLE, html=splash_html(), width=1440, height=900, min_size=(1000, 620), maximized=True,
-        background_color="#0a0a0a", text_select=True,
+        fullscreen=True, background_color="#0a0a0a", text_select=True, js_api=Api(),
     )
 
     def js(code: str):
