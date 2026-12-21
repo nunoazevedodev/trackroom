@@ -97,6 +97,16 @@ def _get(song_id: str) -> dict:
 
 # ---------- API ----------
 
+@app.get("/api/intro")
+def intro_page():
+    """The opening animation resumed at its final frame (symbol + waves), shown by the app over the
+    library while it dissolves in, so the hand-off continues the very same particle scene."""
+    from .desktop import splash_html
+
+    html = splash_html().replace("<script>", "<script>window.__TR_RESUME = true;</script><script>", 1)
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/system")
 def system() -> dict:
     return {

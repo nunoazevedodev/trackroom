@@ -219,7 +219,8 @@
   const easeOut = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
   // ---------- state ----------
-  const started = performance.now();
+  // resumed by the app for the hand-off: start on the formed symbol, waves still flowing
+  const started = performance.now() - (window.__TR_RESUME ? (FORMED_AT + 0.3) * 1000 : 0);
   let leaving = 0, ripple = null, captionShown = false;
 
   function morphAmount(t) {
@@ -347,6 +348,7 @@
 // 0.7 s a soft air movement rises with the dots · deep low tone under the waves ·
 // 4.0–5.5 s a resonant chord blooms as the symbol forms, then decays slowly.
 (() => {
+  if (window.__TR_RESUME) return; // the sound already played on the real opening
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   let ac;
