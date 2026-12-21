@@ -182,11 +182,11 @@
     // Pick particles for the symbol from all ribbons (mostly the front one), so that "part of"
     // the waves converge while the rest keeps flowing. Delay = farther particles leave later.
     P.forEach((p) => { p.target = -1; });
-    const pool = P.map((p, i) => i).sort(() => Math.random() - 0.5);
+    // The symbol is drawn with the bigger, brighter dots (small ones stay in the waves).
+    const pool = P.map((p, i) => i).sort((i, j) => (P[j].size + Math.random() * 0.15) - (P[i].size + Math.random() * 0.15));
     let k = 0;
     for (const i of pool) {
       if (k >= T.length) break;
-      if (P[i].r === 2 && Math.random() < 0.6) continue;
       P[i].target = k++;
       P[i].delay = Math.random() * 0.45;
     }
