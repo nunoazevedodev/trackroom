@@ -89,7 +89,14 @@ export default function AlphaTabView(p: Props) {
     const settings = new alphaTab.Settings();
     settings.fillFromJson({
       core: { logLevel: "warning", includeNoteBounds: true, fontDirectory: "/font/" },
-      display: { staveProfile: p.notation === "tab" ? "Tab" : "ScoreTab", layoutMode: "Page", scale: 0.92 },
+      display: {
+        staveProfile: p.notation === "tab" ? "Tab" : "ScoreTab", layoutMode: "Page", scale: 0.92,
+        // dark theme, app palette: light grey ink on black
+        resources: {
+          staffLineColor: "#4a4a4a", barSeparatorColor: "#6a6a6a", barNumberColor: "#777777",
+          mainGlyphColor: "#d4d4d4", secondaryGlyphColor: "rgba(212,212,212,0.45)", scoreInfoColor: "#d4d4d4",
+        },
+      },
       notation: { elements: new Map<string, boolean>([["ScoreTitle", false], ["ScoreSubTitle", false], ["ScoreArtist", false], ["ScoreAlbum", false], ["ScoreWords", false], ["ScoreMusic", false], ["ScoreWordsAndMusic", false], ["ScoreCopyright", false]]) as never },
       player: {
         playerMode: alphaTab.PlayerMode.EnabledExternalMedia,

@@ -476,14 +476,14 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .tab-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); cursor: pointer; margin: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); text-align: center; padding: 20px; }
 .tab-empty:hover { border-color: var(--text-2); }
 /* alphaTab renders on a paper sheet for legibility */
-.at-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; background: #f6f4ef; }
-.at-host { color: #1a1a1a; }
+.at-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; background: var(--bg, #0a0a0a); }
+.at-host { color: #d4d4d4; }
 .at-loading { position: sticky; top: 0; display: flex; justify-content: center; padding: 18px; z-index: 2; }
-.at-loading .spinner { border-color: #ccc; border-top-color: #222; }
-.at-cursor-bar { background: rgba(20, 20, 20, 0.07); }
-.at-cursor-beat { background: #111; width: 2px; }
-.at-highlight * { fill: #d4380d; stroke: #d4380d; }
-.at-selection div { background: rgba(20, 20, 20, 0.1); }
+.at-loading .spinner { border-color: #333; border-top-color: #ddd; }
+.at-cursor-bar { background: rgba(255, 255, 255, 0.06); }
+.at-cursor-beat { background: #ffffff; width: 2px; }
+.at-highlight * { fill: #ffffff; stroke: #ffffff; }
+.at-selection div { background: rgba(255, 255, 255, 0.08); }
 .tc-spacer { flex: 1; }
 .sync-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
 .sync-badge.auto::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4caf50; }
