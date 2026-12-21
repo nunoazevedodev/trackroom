@@ -4,6 +4,9 @@ import App from "./App";
 // Jost (SIL OFL, Futura-style geometric sans), bundled with the app: works offline, no request to Google Fonts.
 import "@fontsource-variable/jost";
 import "./styles.css";
+import { playIntro } from "./intro";
+
+playIntro();
 
 const render = () =>
   createRoot(document.getElementById("root")!).render(

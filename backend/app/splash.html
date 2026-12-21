@@ -334,9 +334,9 @@
       // Leave once the symbol has formed at least once (the brand moment), then scatter.
       const wait = Math.max(0, (FORMED_AT + REST) * 1000 - (performance.now() - started));
       setTimeout(() => {
-        leaving = performance.now();
-        stage.classList.add("leaving");
-        setTimeout(() => { done = true; this.done = true; }, 800);
+        // no fade to black: the app page picks up this exact frame (logo + name on black)
+        // and dissolves into the library (see frontend intro.ts)
+        done = true; this.done = true;
       }, wait);
     },
   };
