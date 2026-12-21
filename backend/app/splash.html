@@ -70,14 +70,14 @@
   // ---------- timeline (seconds) ----------
   // 0–0.7 s black · 0.7–1.5 s dots appear, scattered · 1.5–3.3 s they organise into the waves
   // 3.3–4.0 s the formed waves keep undulating · 4.0–5.5 s they converge into the symbol
-  // 5.5–6.7 s the symbol rests, then the app opens
+  // 5.5–7.0 s the symbol rests, then the app opens
   const DARK = 0.7;      // completely black
   const APPEAR = 0.8;    // dots light up one by one, scattered (from DARK)
   const FORM_AT = 1.5;   // scattered dots start drifting into the waves
   const FORM = 1.6;      // each dot's trip into its wave (staggered over ~1.2 s)
   const WAVES = 4.0;     // convergence to the symbol starts here
   const CONVERGE = 1.5;  // particles travel to the symbol (→ 5.5 s)
-  const REST = 1.2;      // the formed symbol rests before the app opens
+  const REST = 1.5;      // the formed symbol rests before the app opens
   const FORMED_AT = WAVES + CONVERGE; // 5.5 s
 
   // ---------- sizing ----------
@@ -111,7 +111,7 @@
   // ---------- particles ----------
   // Three ribbons; each particle has (u along, v across) on its ribbon.
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  const N_RIBBON = small ? 1000 : 1550; // fewer, more spaced points: an open, airy structure
+  const N_RIBBON = small ? 1500 : 1900; // fewer, more spaced points: an open, airy structure
   const RIBBONS = [ // open, horizontal, gentle undulation
     { amp: .12, k: 1.1, speed: .3, twist: 1.9, width: .26, y: 0.0, phase: 0.0, z: 0 },
     { amp: .09, k: 1.5, speed: -.22, twist: -1.6, width: .19, y: .04, phase: 2.1, z: .35 },
@@ -148,8 +148,9 @@
     // tile outline (rounded square, rx 6), evenly spaced dots
     const perim = [];
     const R = 6, a = 0.5, b = 23.5;
-    for (let k = 0; k < 360; k++) {
-      const t = k / 360 * 4;
+    const NP = 300;
+    for (let k = 0; k < NP; k++) {
+      const t = k / NP * 4;
       const side = Math.floor(t), f = t - side;
       // walk the rounded rectangle: straight part then corner arc on each side
       const straight = (b - a - 2 * R), L = straight + Math.PI * R / 2, d = f * L;
@@ -165,9 +166,11 @@
     // bars: filled with a jittered grid of dots (rounded ends)
     BARS.forEach(([bx, by, bh], bi) => {
       // dotted grid inside each bar (3 columns, ~5 dots per unit), slightly jittered
-      for (let yy = by + 0.25; yy <= by + bh - 0.25; yy += 0.2) {
-        for (const cx of [0.45, 1.0, 1.55]) {
-          T.push({ x: bx + cx + (Math.random() - 0.5) * 0.12, y: yy + (Math.random() - 0.5) * 0.08, bar: bi, edge: 0, by, bh });
+      // tidy dotted grid inside each bar: 3 columns, dots every 0.2 units, rounded ends
+      for (let yy = by + 0.3; yy <= by + bh - 0.3 + 1e-6; yy += 0.2) {
+        const endDist = Math.min(yy - by, by + bh - yy); // rounded caps: narrower near the ends
+        for (const cx of endDist < 0.6 ? [1.0] : [0.5, 1.0, 1.5]) {
+          T.push({ x: bx + cx, y: yy, bar: bi, edge: 0, by, bh });
         }
       }
     });
@@ -242,7 +245,7 @@
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
       ribbonPoint(p, t, tmp);
-      let x = tmp.x, y = tmp.y;
+      let x = tmp.x, y = tmp.y, inLogo = 0;
       let size = p.size * (0.6 + tmp.s * 1.1);
       // depth: farther = dimmer and smaller (no hard edges)
       let alpha = p.glow * Math.min(1, Math.max(0.06, 0.3 + tmp.s * 0.75));
@@ -260,7 +263,7 @@
       if (edge > 0.78) alpha *= Math.max(0, 1 - (edge - 0.78) / 0.22) * (0.55 + 0.45 * Math.sin(t * 1.7 + p.drift * 3));
       if (p.target >= 0) {
         // stagger: each particle starts and ends its trip at its own moment
-        const local = (m - p.delay * (phase === "dissolve" ? 0.6 : 1)) / (1 - p.delay * 0.6);
+        const local = (m - p.delay) / (1 - p.delay); // every dot reaches its spot exactly at m = 1
         const k = ease(local);
         if (k > 0) {
           const q = T[p.target];
@@ -271,14 +274,16 @@
             const amp = 1 + Math.sin(t * (1.6 + q.bar * 0.37) + q.bar) * 0.09 * k;
             ty = c + (ty - c) * amp;
           }
-          tx = ox + tx * sym + Math.sin(t * 2 + p.drift) * 0.6;
-          ty = oy + ty * sym + Math.cos(t * 1.7 + p.drift) * 0.6;
+          // a faint shimmer only, so the drawing stays sharp
+          tx = ox + tx * sym + Math.sin(t * 2 + p.drift) * 0.25 * (1 - k * 0.6);
+          ty = oy + ty * sym + Math.cos(t * 1.7 + p.drift) * 0.25 * (1 - k * 0.6);
           // curved path: bend the trip sideways so it doesn't look linear
           const bend = Math.sin(k * Math.PI) * (p.drift - Math.PI) * 8;
           x = x + (tx - x) * k + bend;
           y = y + (ty - y) * k - Math.abs(bend) * 0.3;
-          size = size + ((q.edge ? 0.95 : 1.05) - size) * k;
-          alpha = alpha + ((q.edge ? 0.5 : 0.9) - alpha) * k;
+          size = size + ((q.edge ? 0.85 : 0.9) - size) * k;
+          alpha = alpha + ((q.edge ? 0.75 : 0.95) - alpha) * k;
+          inLogo = k;
         }
       } else if (m > 0) {
         alpha *= 1 - ease(m); // the rest of the waves fade away: only the symbol remains
@@ -293,7 +298,7 @@
       }
       if (alpha <= 0.01) continue;
       ctx.globalAlpha = Math.min(1, alpha);
-      const d = size * 4.2; // sprite drawn larger than the dot: soft halo, very low
+      const d = size * (4.2 - inLogo * 1.4); // soft halo; tighter once a dot sits in the symbol
       ctx.drawImage(SPRITES[p.sprite], x - d / 2, y - d / 2, d, d);
     }
     ctx.globalAlpha = 1;
