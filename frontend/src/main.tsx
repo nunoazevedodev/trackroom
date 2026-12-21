@@ -28,5 +28,9 @@ window.addEventListener("keydown", (e) => {
   if (api?.toggle_fullscreen) {
     e.preventDefault();
     api.toggle_fullscreen();
+  } else if (window.parent !== window) {
+    // running inside the desktop opening screen's frame: ask it to toggle
+    e.preventDefault();
+    window.parent.postMessage("trackroom:toggle_fullscreen", "*");
   }
 });

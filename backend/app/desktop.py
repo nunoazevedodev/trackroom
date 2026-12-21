@@ -236,12 +236,14 @@ def main() -> None:
         hinted = False
         while time.monotonic() - started < 300:
             if healthy():
-                # Let the splash finish its intro (if still running) and fade out, then swap.
+                # Let the splash reach the end of its rest, then open the app: its first frame is the
+                # same particle scene, resumed at the same moment (frontend/src/intro.ts).
                 js("window.TR && TR.ready()")
-                until = time.monotonic() + 9  # the opening animation lasts ~6.7 s
+                until = time.monotonic() + 12
                 while time.monotonic() < until and not js("!!(window.TR && TR.done)"):
-                    time.sleep(0.05)
-                window.load_url(f"{URL}/?intro={js('window.TR ? TR.t() : 6') or 6:.2f}")
+                    time.sleep(0.03)
+                t = js("window.TR ? TR.t() : 7") or 7
+                window.load_url(f"{URL}/?intro={float(t):.2f}")
                 return
             if server is not None and (server.error or not server.is_alive()):
                 break

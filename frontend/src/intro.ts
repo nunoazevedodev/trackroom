@@ -1,35 +1,53 @@
-// Desktop opening -> app hand-off. The app page continues the very same particle scene (same
-// seeded particles, resumed at the same moment) on top of the library; then the dots let go one by
-// one and drift away like dust while the interface rises into focus underneath.
+// Desktop opening -> app hand-off, without a visible seam. The window switches from the opening
+// screen to the app; this runs before the app's first render and draws the very same particle
+// scene in this page (same seeded particles, resumed at the same moment, caption already shown),
+// so the first frame matches the last one of the opening. Then the dots let go like dust and the
+// scene fades while the library rises into focus underneath.
 export function playIntro() {
   const url = new URL(location.href);
-  const t = Number(url.searchParams.get("intro"));
   if (!url.searchParams.has("intro")) return;
+  const t = Number(url.searchParams.get("intro"));
   url.searchParams.delete("intro");
   history.replaceState(null, "", url.pathname + url.search + url.hash);
-  const t0 = performance.now();
 
-  const ov = document.createElement("iframe");
-  ov.className = "intro-ov";
-  ov.setAttribute("aria-hidden", "true");
-  ov.tabIndex = -1;
-  // + time already spent loading this page, so the scene picks up where the splash left it
-  ov.src = `/api/intro?t=${((isFinite(t) && t > 0 ? t : 6) + 0.15).toFixed(2)}`;
-  document.body.appendChild(ov);
+  let html = "";
+  try {
+    // synchronous on purpose (local server, a few ms): the scene must be in the very first paint
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", `/api/intro?t=${(isFinite(t) && t > 0 ? t : 7).toFixed(2)}`, false);
+    xhr.send();
+    if (xhr.status === 200) html = xhr.responseText;
+  } catch { /* no intro, just open */ }
+  if (!html) return;
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const host = document.createElement("div");
+  host.className = "intro-host";
+  doc.head.querySelectorAll("style").forEach((s) => host.appendChild(s));
+  const stage = doc.getElementById("stage");
+  if (!stage) return;
+  host.appendChild(stage);
+  document.body.appendChild(host);
   document.documentElement.classList.add("intro-in");
+  // run the scene's scripts here (the sound script stays silent on resume)
+  const rnd = Math.random; // the scene seeds Math.random for identical particles: restore it after
+  doc.querySelectorAll("script").forEach((s) => {
+    try { new Function(s.textContent || "")(); } catch { /* ignore */ }
+  });
+  Math.random = rnd;
+  // caption is already on screen in the opening's last frame: show it without its entrance
+  const cap = document.getElementById("caption");
+  if (cap) { cap.querySelectorAll<HTMLElement>("*").forEach((el) => (el.style.transition = "none")); }
 
-  let started = false;
-  const go = () => {
-    if (started) return;
-    started = true;
-    ov.contentWindow?.postMessage("leave", "*");
-    ov.classList.add("play");
-    document.documentElement.classList.add("intro-play");
+  const tr = (window as unknown as { TR?: { reveal?: () => void } }).TR;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
     setTimeout(() => {
-      ov.remove();
-      document.documentElement.classList.remove("intro-in", "intro-play");
-    }, 2800);
-  };
-  ov.addEventListener("load", () => setTimeout(go, Math.max(150, 450 - (performance.now() - t0))));
-  setTimeout(go, 2500); // safety: never keep the app hidden
+      tr?.reveal?.();
+      document.documentElement.classList.add("intro-play");
+      setTimeout(() => {
+        host.remove();
+        document.documentElement.classList.remove("intro-in", "intro-play");
+      }, 3600);
+    }, 250);
+  }));
 }
