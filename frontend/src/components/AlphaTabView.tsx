@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from "react";
+import * as alphaTab from "@coderline/alphatab";
+import { audioToScore, barsFromTicks, buildSyncMap, scoreToAudio, type SyncMap, type SyncSettings } from "../tabs/scoreSync";
+
+interface Props {
+  /** URL of the Guitar Pro / MusicXML file. */
+  url: string;
+  track: number;
+  notation: "tab" | "score-tab";
+  beats: number[] | undefined;
+  sync: SyncSettings;
+  /** Audible time of the app's own player (seconds, speed/seeks/loops included). */
+  getTime: () => number;
+  playing: boolean;
+  onSeek: (t: number) => void;
+  onTracks: (names: string[]) => void;
+  onError: (msg: string | null) => void;
+}
+
+/**
+ * Renders a tablature file with alphaTab and keeps its cursor on the app's player.
+ *
+ * alphaTab runs in "external media" mode: it never plays audio itself. Every frame the
+ * recording's time is converted to score time (tabs/scoreSync: anchored on the detected
+ * beat grid) and pushed with output.updatePosition(); alphaTab then moves the cursor,
+ * highlights the notes being played and scrolls. Clicking a note in the tab goes the
+ * other way (handler.seekTo → score ms → recording seconds → the app's seek).
+ */
+export default function AlphaTabView(p: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<alphaTab.AlphaTabApi | null>(null);
+  const scoreRef = useRef<alphaTab.model.Score | null>(null);
+  const mapRef = useRef<SyncMap | null>(null);
+  const barsRef = useRef<ReturnType<typeof barsFromTicks>>([]);
+  const lastMs = useRef(-1);
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const props = useRef(p);
+  props.current = p;
+
+  // Create the alphaTab instance once per file.
+  useEffect(() => {
+    const host = hostRef.current!;
+    const settings = new alphaTab.Settings();
+    settings.fillFromJson({
+      core: { logLevel: "warning", includeNoteBounds: true, fontDirectory: "/font/" },
+      display: { staveProfile: p.notation === "tab" ? "Tab" : "ScoreTab", layoutMode: "Page", scale: 0.92 },
+      notation: { elements: new Map<string, boolean>([["ScoreTitle", false], ["ScoreSubTitle", false], ["ScoreArtist", false], ["ScoreAlbum", false], ["ScoreWords", false], ["ScoreMusic", false], ["ScoreWordsAndMusic", false], ["ScoreCopyright", false]]) as never },
+      player: {
+        playerMode: alphaTab.PlayerMode.EnabledExternalMedia,
+        enableCursor: true,
+        enableAnimatedBeatCursor: true,
+        enableElementHighlighting: true,
+        enableUserInteraction: true,
+        scrollElement: scrollRef.current!,
+        scrollOffsetY: -60,
+        scrollMode: alphaTab.ScrollMode.Continuous,
+      },
+    });
+    const api = new alphaTab.AlphaTabApi(host, settings);
+    apiRef.current = api;
+    // Inspection hook (used by the sync test): window.__trackroomTab.api / .map()
+    (window as unknown as Record<string, unknown>).__trackroomTab = { api, map: () => mapRef.current };
+    setReady(false);
+    setLoading(true);
+    lastMs.current = -1;
+
+    api.error.on((e) => props.current.onError(`Não foi possível abrir este arquivo: ${e.message}`));
+    api.scoreLoaded.on((score) => {
+      scoreRef.current = score;
+      props.current.onTracks(score.tracks.map((t, i) => t.name || `Faixa ${i + 1}`));
+    });
+    api.renderFinished.on(() => setLoading(false));
+    api.midiLoaded.on(() => {
+      const lookups = api.tickCache?.masterBars ?? [];
+      barsRef.current = barsFromTicks(lookups.map((m) => ({
+        start: m.start, end: m.end, tempo: m.tempo, tempoChanges: m.tempoChanges.map((c) => ({ tick: c.tick, tempo: c.tempo })),
+      })));
+      mapRef.current = buildSyncMap(barsRef.current, props.current.beats, props.current.sync);
+      lastMs.current = -1;
+    });
+    api.playerReady.on(() => {
+      const output = api.player?.output as unknown as alphaTab.synth.IExternalMediaSynthOutput | undefined;
+      if (output) {
+        output.handler = {
+          get backingTrackDuration() {
+            const b = barsRef.current;
+            return b.length ? b[b.length - 1].endMs : 0;
+          },
+          playbackRate: 1,
+          masterVolume: 1,
+          // A click on a note in the tab: jump the app's player there.
+          seekTo(ms: number) {
+            if (mapRef.current) props.current.onSeek(scoreToAudio(mapRef.current, ms));
+          },
+          play() { /* the app's player is the master clock */ },
+          pause() { /* idem */ },
+        };
+      }
+      setReady(true);
+    });
+
+    let alive = true;
+    fetch(p.url)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+      .then((buf) => { if (alive) api.load(new Uint8Array(buf), [p.track]); })
+      .catch((e) => alive && props.current.onError(`Não foi possível carregar o arquivo: ${(e as Error).message}`));
+    return () => {
+      alive = false;
+      api.destroy();
+      apiRef.current = null;
+      scoreRef.current = null;
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.url]);
+
+  // Track / notation changes: re-render only (same score, same instance).
+  useEffect(() => {
+    const api = apiRef.current;
+    const score = scoreRef.current;
+    if (!api || !score) return;
+    const want = p.notation === "tab" ? alphaTab.StaveProfile.Tab : alphaTab.StaveProfile.ScoreTab;
+    if (api.settings.display.staveProfile !== want) {
+      api.settings.display.staveProfile = want;
+      api.updateSettings();
+    }
+    const tr = score.tracks[Math.min(p.track, score.tracks.length - 1)];
+    if (tr) {
+      setLoading(true);
+      api.renderTracks([tr]);
+    }
+    lastMs.current = -1;
+  }, [p.track, p.notation]);
+
+  // Sync settings or beat grid changed: rebuild the map (no reload needed).
+  useEffect(() => {
+    if (barsRef.current.length) mapRef.current = buildSyncMap(barsRef.current, p.beats, p.sync);
+    lastMs.current = -1;
+  }, [p.sync.start_beat, p.sync.beat_ratio, p.sync.offset_ms, p.beats]);
+
+  // Mirror play/pause so alphaTab animates the cursor and auto-scrolls.
+  useEffect(() => {
+    const api = apiRef.current;
+    if (!api || !ready) return;
+    if (p.playing) api.play(); else api.pause();
+  }, [p.playing, ready]);
+
+  // Push the recording's position every frame (covers seeks, loops and speed changes).
+  useEffect(() => {
+    if (!ready) return;
+    let raf = 0;
+    const tick = () => {
+      const api = apiRef.current;
+      const map = mapRef.current;
+      const output = api?.player?.output as unknown as alphaTab.synth.IExternalMediaSynthOutput | undefined;
+      if (map && output) {
+        const ms = audioToScore(map, props.current.getTime());
+        if (Math.abs(ms - lastMs.current) > 1) {
+          output.updatePosition(ms);
+          lastMs.current = ms;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ready]);
+
+  return (
+    <div className="at-scroll" ref={scrollRef}>
+      {loading && <div className="at-loading"><div className="spinner" /></div>}
+      <div className="at-host" ref={hostRef} />
+    </div>
+  );
+}

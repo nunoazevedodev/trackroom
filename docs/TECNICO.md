@@ -206,3 +206,34 @@ O servidor roda dentro do app e **para quando você fecha a janela**.
 - As preferências da interface (tamanhos dos painéis, última música) ficam em `data\webview`.
 - Erros de inicialização aparecem numa caixa de mensagem; o registro fica em `data\server.log`.
 - `start.bat` continua funcionando para usar no navegador.
+
+## Tablaturas (alphaTab)
+
+O botão com o desenho das casas, ao lado do exportar, abre um painel à direita (cerca de 1/3 da
+tela; as faixas encolhem ao lado). Nele:
+
+- **Importar** arquivos **Guitar Pro** (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`) e **MusicXML**
+  (`.musicxml`, `.xml`, `.mxl`). Ficam em `data/songs/<id>/tabfiles/` com um `index.json` de
+  configurações por arquivo (faixa mostrada, faixa separada ligada, sincronia).
+- A renderização é do **[alphaTab](https://www.alphatab.net/)** (MPL-2.0), no navegador, em
+  "Tab" ou "Partitura + tab".
+- **O player do app continua sendo o único relógio.** O alphaTab roda no modo
+  `PlayerMode.EnabledExternalMedia`: não toca áudio. A cada quadro, o tempo audível do player
+  (já com velocidade, buscas e loop) é convertido para o tempo da partitura e enviado com
+  `output.updatePosition()`; o alphaTab move o cursor, destaca as notas e rola sozinho. Clicar numa
+  nota faz o caminho inverso (`handler.seekTo` → tempo da gravação → `seek` do app).
+- **Sincronia** (`frontend/src/tabs/scoreSync.ts`): cada semínima da partitura, em ordem de
+  execução (repetições incluídas, pelo `tickCache` do alphaTab), é ancorada numa batida detectada da
+  gravação: semínima *q* → batida `início + pulso × q`. Assim o cursor acompanha as variações de
+  andamento da gravação batida a batida. Ajustes no painel: **Início** (−/+ uma batida, ou "Aqui" =
+  posição atual), **pulso** (½×, 1×, 2× quando a detecção pegou metade/dobro do andamento) e ajuste
+  fino em ms.
+- **Faixa separada**: escolher Guitarra solo / base / Baixo liga o arquivo a essa faixa, seleciona
+  a faixa correspondente do arquivo pelo nome (lead/solo, rhythm/base, bass) e "Isolar" põe essa
+  faixa em solo no mixer.
+- A aba **Automática** é a tablatura gerada das guitarras separadas (Basic Pitch), mantida.
+
+Medido (Comfortably Numb, andamento variável, arquivo de teste com uma nota por batida): o cursor
+ficou a ~1 ms da batida certa em pontos de 0:01 a 4:44; tocando a 100% andou 1,061 batida/s
+(música: 63,6 BPM = 1,060) e a 75% andou 0,794 (esperado 0,795); pausado, fica parado; clicar no
+compasso 13 levou o player a 46,261 s, exatamente a batida 48.

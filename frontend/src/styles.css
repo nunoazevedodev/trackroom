@@ -451,7 +451,8 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 /* ---- tablature side panel (≈ 1/3 of the workspace) ---- */
 .tab-panel { width: 33%; min-width: 320px; max-width: 620px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--surface-1); min-height: 0; }
 .tab-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.tab-tracks { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.tab-tracks, .tab-sources { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab-sources button { font-size: 12px; padding: 4px 10px; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .tab-tracks button { font-size: 12px; padding: 4px 10px; }
 .tab-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; cursor: pointer; }
 .tab-canvas { position: absolute; left: 0; pointer-events: none; }
@@ -460,3 +461,26 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--text); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .error-text { color: var(--danger, #e66); max-width: 80%; text-align: center; }
+
+.tab-auto { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.tab-controls { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.tc-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tc-row select { font-size: 12px; padding: 3px 6px; max-width: 170px; }
+.tc-time { font-variant-numeric: tabular-nums; min-width: 38px; text-align: center; }
+.small-btn { font-size: 12px; padding: 3px 8px; min-width: 24px; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; font-size: 12px; padding: 4px 9px; color: var(--text-2); }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button.active { background: var(--text); color: var(--bg, #0a0a0a); }
+.tab-error { padding: 8px 12px; font-size: 12px; color: var(--danger, #e66); border-bottom: 1px solid var(--line); }
+.tab-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-2); cursor: pointer; margin: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); text-align: center; padding: 20px; }
+.tab-empty:hover { border-color: var(--text-2); }
+/* alphaTab renders on a paper sheet for legibility */
+.at-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; position: relative; min-height: 0; background: #f6f4ef; }
+.at-host { color: #1a1a1a; }
+.at-loading { position: sticky; top: 0; display: flex; justify-content: center; padding: 18px; z-index: 2; }
+.at-loading .spinner { border-color: #ccc; border-top-color: #222; }
+.at-cursor-bar { background: rgba(20, 20, 20, 0.07); }
+.at-cursor-beat { background: #111; width: 2px; }
+.at-highlight * { fill: #d4380d; stroke: #d4380d; }
+.at-selection div { background: rgba(20, 20, 20, 0.1); }

@@ -48,6 +48,21 @@ function upload(url: string, form: FormData, onProgress: (f: number) => void) {
   });
 }
 
+export interface TabFile {
+  id: string;
+  name: string;
+  ext: string;
+  /** Track of the file shown. */
+  track: number;
+  /** Separated stem this tab follows (guitar_lead, guitar_rhythm, bass…). */
+  stem: string | null;
+  /** Detected beat (fractional index) where bar 1 starts. */
+  start_beat: number;
+  /** Detected beats per quarter note of the file. */
+  beat_ratio: number;
+  offset_ms: number;
+}
+
 export interface TabEvent { t: number; d: number; n: [number, number][] }
 export interface TabData {
   status: "done" | "working" | "error";
@@ -57,6 +72,15 @@ export interface TabData {
 }
 
 export const api = {
+  tabFiles: (id: string) => req<TabFile[]>(`/api/songs/${id}/tabfiles`),
+  uploadTabFile: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return req<TabFile>(`/api/songs/${id}/tabfiles`, { method: "POST", body: form });
+  },
+  patchTabFile: (id: string, fid: string, patch: Partial<TabFile>) =>
+    req<TabFile>(`/api/songs/${id}/tabfiles/${fid}`, json("PATCH", patch)),
+  deleteTabFile: (id: string, fid: string) => req<unknown>(`/api/songs/${id}/tabfiles/${fid}`, { method: "DELETE" }),
   tabs: (id: string) => req<TabData>(`/api/songs/${id}/tabs`),
   songsterr: (id: string) => req<{ url: string | null }>(`/api/songs/${id}/songsterr`),
   openExternal: (url: string) => req<unknown>("/api/open-url", json("POST", { url })),

@@ -34,6 +34,7 @@ Descubra o tom e o BPM, mude a velocidade e o tom, toque junto com o metrônomo 
 | 🎼 **Tom e BPM** | Detecta a tonalidade e o andamento, com nível de confiança e alternativas. |
 | ⏩ **Velocidade e tom** | Mude a velocidade sem mudar o tom (50–150%) e o tom sem mudar a velocidade (±12 semitons). |
 | 🥁 **Metrônomo nas batidas** | Segue as batidas reais da gravação, entrando no tempo certo da música. |
+| 🎸 **Tablaturas** | Importe Guitar Pro ou MusicXML e veja a tablatura ao lado das faixas, com cursor e notas acompanhando a gravação (alphaTab). |
 | 🔁 **Timeline e loop** | Formas de onda por instrumento, zoom, seleção e repetição de trechos. |
 | 🎛️ **Mixer** | Volume, mudo e solo por instrumento, com medidor de nível. |
 | 📚 **Biblioteca e playlists** | Organizada por banda, com capas dos discos automáticas e playlists com ordem livre. |
@@ -109,7 +110,7 @@ declaradas/verificadas.** Se o modelo de base/solo falhar, a música sai com uma
 
 ## Créditos
 
-[Demucs](https://github.com/facebookresearch/demucs) (separação) · [librosa](https://librosa.org) (análise) · [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (velocidade e tom) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [MusicBrainz](https://musicbrainz.org) · [pywebview](https://pywebview.flowrl.com) · fonte [Jost](https://github.com/indestructible-type/Jost)
+[Demucs](https://github.com/facebookresearch/demucs) (separação) · [librosa](https://librosa.org) (análise) · [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (velocidade e tom) · [alphaTab](https://www.alphatab.net/) (tablaturas) · [Basic Pitch](https://github.com/spotify/basic-pitch) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [MusicBrainz](https://musicbrainz.org) · [pywebview](https://pywebview.flowrl.com) · fonte [Jost](https://github.com/indestructible-type/Jost)
 
 <div align="center">
 <br />

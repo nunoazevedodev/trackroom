@@ -404,7 +404,9 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
           </div>
           {tabOpen && (
             <TabPanel song={song} getTime={() => engineRef.current?.audibleTime ?? 0} playing={playing}
-              onSeek={seek} onClose={() => setTabOpen(false)} />
+              onSeek={seek} onClose={() => setTabOpen(false)}
+              solo={state.solo}
+              onSoloStem={(stem) => update((s) => ({ ...s, solo: s.solo[stem] && Object.values(s.solo).filter(Boolean).length === 1 ? {} : { [stem]: true } }))} />
           )}
         </div>
       </div>

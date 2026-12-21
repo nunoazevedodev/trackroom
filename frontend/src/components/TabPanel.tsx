@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type TabData } from "../api";
+import { api, type TabFile } from "../api";
+import { stemLabel } from "../labels";
+import { formatTime } from "../labels";
+import { beatIndexAt, beatTime } from "../tabs/scoreSync";
 import type { Song } from "../types";
+import AlphaTabView from "./AlphaTabView";
+import AutoTabView from "./AutoTabView";
 import { Icon } from "./ui";
 
 interface Props {
@@ -9,210 +14,239 @@ interface Props {
   playing: boolean;
   onSeek: (t: number) => void;
   onClose: () => void;
+  /** Solo state of the mixer, and a toggle to isolate a stem. */
+  solo: Record<string, boolean>;
+  onSoloStem: (stem: string) => void;
 }
 
-const ROW_H = 104; // px per tab row (6 strings + bar numbers)
-const TOP = 26; // first string y inside a row
-const GAP = 13; // px between strings
-const PAD_X = 14;
+const LINKABLE = ["guitar_lead", "guitar_rhythm", "guitar", "bass"];
+const AUTO = "auto";
+
+/** Score track that most likely matches a separated stem (by its name in the file). */
+function guessTrack(names: string[], stem: string): number | null {
+  const rx: Record<string, RegExp> = {
+    guitar_lead: /lead|solo|guitar\s*(1|i)\b|gtr\s*1/i,
+    guitar_rhythm: /rhythm|rhy|base|guitar\s*(2|ii)\b|gtr\s*2/i,
+    guitar: /guit|gtr/i,
+    bass: /bass|baixo/i,
+  };
+  const i = names.findIndex((n) => rx[stem]?.test(n));
+  if (i >= 0) return i;
+  if (stem.startsWith("guitar")) {
+    const g = names.findIndex((n) => /guit|gtr|violão|guitarra/i.test(n));
+    return g >= 0 ? g : null;
+  }
+  return null;
+}
 
 /**
- * Automatic tablature (transcribed from the separated guitar stems), drawn on a
- * canvas row by row (2 bars per row, from the song's beat grid) with a cursor that
- * follows playback. Click a note to jump there.
+ * Tablature side panel (≈ 1/3 of the workspace): imported Guitar Pro / MusicXML files
+ * rendered with alphaTab and synced to the app's player, plus the automatic tab.
  */
-export default function TabPanel({ song, getTime, playing, onSeek, onClose }: Props) {
-  const [data, setData] = useState<TabData | null>(null);
+export default function TabPanel(p: Props) {
+  const { song } = p;
+  const [files, setFiles] = useState<TabFile[] | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<string[]>([]);
+  const [notation, setNotation] = useState<"tab" | "score-tab">(() => (localStorage.getItem("tr.tabNotation") as "tab" | "score-tab") || "tab");
   const [error, setError] = useState<string | null>(null);
-  const [trackIdx, setTrackIdx] = useState(0);
+  const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [width, setWidth] = useState(400);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewH, setViewH] = useState(600);
-  const lastRow = useRef(-1);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const saveTimer = useRef(0);
+  const hasAuto = song.stems.some((s) => s.startsWith("guitar"));
+  const stems = LINKABLE.filter((s) => song.stems.includes(s));
+  const beats = song.analysis?.beats;
 
-  // Load (and poll while the transcription runs on the server).
   useEffect(() => {
     let alive = true;
-    let timer = 0;
-    setData(null);
-    setError(null);
-    const poll = async () => {
-      try {
-        const r = await api.tabs(song.id);
-        if (!alive) return;
-        if (r.status === "done") setData(r);
-        else if (r.status === "error") setError(r.error ?? "Erro ao gerar a tablatura.");
-        else timer = window.setTimeout(poll, 1500);
-      } catch (e) {
-        if (alive) setError((e as Error).message);
-      }
-    };
-    void poll();
+    setFiles(null);
+    api.tabFiles(song.id).then((f) => {
+      if (!alive) return;
+      setFiles(f);
+      const last = localStorage.getItem(`tr.tab.${song.id}`);
+      setActive(f.some((x) => x.id === last) ? last : f[0]?.id ?? (hasAuto ? AUTO : null));
+    }).catch((e) => alive && setError((e as Error).message));
     api.songsterr(song.id).then((r) => alive && setLink(r.url)).catch(() => {});
-    return () => { alive = false; window.clearTimeout(timer); };
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [song.id]);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => { setWidth(el.clientWidth); setViewH(el.clientHeight); });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useEffect(() => { if (active) localStorage.setItem(`tr.tab.${song.id}`, active); setError(null); setTracks([]); }, [active, song.id]);
+  useEffect(() => localStorage.setItem("tr.tabNotation", notation), [notation]);
 
-  // Rows = 1 bar of 4 beats (beat grid from the analysis; fixed 2 s rows if missing).
-  const rows = useMemo(() => {
-    const dur = song.duration ?? 0;
-    const beats = song.analysis?.beats ?? [];
-    const edges: number[] = [];
-    if (beats.length > 8) {
-      const step = (beats[beats.length - 1] - beats[0]) / (beats.length - 1);
-            for (let i = 0; i < beats.length; i += 4) edges.push(beats[i]);
-      let last = edges[edges.length - 1];
-      while (last < dur) { last += step * 4; edges.push(last); }
-      if (beats[0] > 0.05) edges.unshift(Math.max(0, beats[0] - step * 4));
-    } else {
-      for (let t = 0; t < dur + 2; t += 2) edges.push(t);
-    }
-    return edges.slice(0, -1).map((s, i) => ({ start: s, end: edges[i + 1] }));
-  }, [song.duration, song.analysis]);
+  const file = files?.find((f) => f.id === active) ?? null;
 
-  const events = data?.tracks[trackIdx]?.events ?? [];
-  const rowOf = (t: number) => {
-    let lo = 0, hi = rows.length - 1;
-    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rows[m].start <= t) lo = m; else hi = m - 1; }
-    return lo;
+  const patch = (change: Partial<TabFile>) => {
+    if (!file) return;
+    const next = { ...file, ...change };
+    setFiles((fs) => fs?.map((f) => (f.id === file.id ? next : f)) ?? null);
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      const { track, stem, start_beat, beat_ratio, offset_ms } = next;
+      void api.patchTabFile(song.id, file.id, { track, stem, start_beat, beat_ratio, offset_ms }).catch((e) => setError((e as Error).message));
+    }, 400);
   };
-  const xOf = (row: { start: number; end: number }, t: number) =>
-    PAD_X + ((t - row.start) / (row.end - row.start)) * (width - PAD_X * 2);
 
-  // Events grouped per row, for fast drawing.
-  const byRow = useMemo(() => {
-    const m: (typeof events)[] = rows.map(() => []);
-    for (const e of events) if (rows.length) m[rowOf(e.t)]?.push(e);
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, rows]);
-
-  // Draw visible rows + cursor every frame while playing.
-  useEffect(() => {
-    let raf = 0;
-    const draw = () => {
-      const cv = canvasRef.current;
-      if (!cv) return;
-      const dpr = window.devicePixelRatio || 1;
-      if (cv.width !== Math.round(width * dpr) || cv.height !== Math.round(viewH * dpr)) {
-        cv.width = Math.round(width * dpr);
-        cv.height = Math.round(viewH * dpr);
-      }
-      const ctx = cv.getContext("2d")!;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, viewH);
-      const now = getTime();
-      const cur = rows.length ? rowOf(now) : 0;
-      // Keep the current row in view (second row from the top) as playback moves on.
-      if (cur !== lastRow.current && scrollRef.current) {
-        lastRow.current = cur;
-        const target = Math.max(0, (cur - 1) * ROW_H);
-        if (playing || Math.abs(scrollRef.current.scrollTop - target) > viewH) scrollRef.current.scrollTop = target;
-      }
-      const first = Math.floor(scrollTop / ROW_H), last = Math.min(rows.length - 1, Math.ceil((scrollTop + viewH) / ROW_H));
-      ctx.font = '600 11px "Jost Variable", system-ui, sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      for (let r = first; r <= last; r++) {
-        const row = rows[r];
-        if (!row) continue;
-        const y0 = r * ROW_H - scrollTop;
-        if (r === cur) { ctx.fillStyle = "rgba(255,255,255,0.035)"; ctx.fillRect(0, y0 + TOP - 12, width, GAP * 5 + 24); }
-        ctx.strokeStyle = "rgba(255,255,255,0.22)";
-        ctx.lineWidth = 1;
-        for (let s = 0; s < 6; s++) {
-          const y = Math.round(y0 + TOP + s * GAP) + 0.5;
-          ctx.beginPath(); ctx.moveTo(PAD_X, y); ctx.lineTo(width - PAD_X, y); ctx.stroke();
-        }
-        // bar lines + faint beat ticks
-        ctx.strokeStyle = "rgba(255,255,255,0.4)";
-        for (const f of [0, 1]) {
-          const x = Math.round(PAD_X + f * (width - PAD_X * 2)) + 0.5;
-          ctx.beginPath(); ctx.moveTo(x, y0 + TOP); ctx.lineTo(x, y0 + TOP + GAP * 5); ctx.stroke();
-        }
-        ctx.fillStyle = "rgba(255,255,255,0.18)";
-        for (const f of [0.25, 0.5, 0.75]) ctx.fillRect(Math.round(PAD_X + f * (width - PAD_X * 2)), y0 + TOP + GAP * 5 + 4, 1, 4);
-        ctx.fillStyle = "rgba(255,255,255,0.35)";
-        ctx.textAlign = "left";
-        ctx.fillText(String(r + 1), PAD_X, y0 + TOP - 12);
-        ctx.textAlign = "center";
-        for (const e of byRow[r] ?? []) {
-          const x = xOf(row, e.t);
-          const past = e.t <= now;
-          for (const [string, fret] of e.n) {
-            const y = y0 + TOP + (string - 1) * GAP;
-            const label = String(fret);
-            const w = ctx.measureText(label).width + 4;
-            ctx.fillStyle = "#121212";
-            ctx.fillRect(x - w / 2, y - 6, w, 12);
-            ctx.fillStyle = past && r === cur ? "#ffffff" : "rgba(255,255,255,0.78)";
-            ctx.fillText(label, x, y + 0.5);
-          }
-        }
-        if (r === cur) {
-          const x = Math.round(xOf(row, now)) + 0.5;
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(x, y0 + TOP - 10); ctx.lineTo(x, y0 + TOP + GAP * 5 + 10); ctx.stroke();
-        }
-      }
-      if (playing) raf = requestAnimationFrame(draw);
-    };
-    draw();
-    if (!playing) {
-      const id = window.setInterval(draw, 250); // seeks while paused
-      return () => window.clearInterval(id);
+  const onTracks = (names: string[]) => {
+    setTracks(names);
+    // New file: if it's linked to a stem, show the matching track.
+    if (file && file.stem && file.track === 0) {
+      const g = guessTrack(names, file.stem);
+      if (g !== null && g !== file.track) patch({ track: g });
     }
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [byRow, rows, width, viewH, scrollTop, playing]);
-
-  const onClick = (e: React.MouseEvent) => {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const y = e.clientY - rect.top + scrollTop;
-    const row = rows[Math.floor(y / ROW_H)];
-    if (!row) return;
-    const f = (e.clientX - rect.left - PAD_X) / (width - PAD_X * 2);
-    onSeek(Math.max(0, row.start + Math.min(1, Math.max(0, f)) * (row.end - row.start)));
   };
+
+  const upload = async (f: File) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const item = await api.uploadTabFile(song.id, f);
+      const preferred = stems.find((s) => s === "guitar_lead") ?? stems[0] ?? null;
+      const withStem = preferred ? { ...item, stem: preferred } : item;
+      setFiles((fs) => [...(fs ?? []), withStem]);
+      setActive(item.id);
+      if (preferred) void api.patchTabFile(song.id, item.id, { stem: preferred });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!file || !window.confirm(`Remover a tablatura "${file.name}" desta música?`)) return;
+    await api.deleteTabFile(song.id, file.id);
+    const rest = (files ?? []).filter((f) => f.id !== file.id);
+    setFiles(rest);
+    setActive(rest[0]?.id ?? (hasAuto ? AUTO : null));
+  };
+
+  const chooseStem = (stem: string) => {
+    const g = guessTrack(tracks, stem);
+    patch(g !== null ? { stem, track: g } : { stem });
+  };
+
+  // Bar 1 starts at the current playback position (snapped to the nearest beat).
+  const setStartHere = () => {
+    if (!beats?.length) return patch({ start_beat: 0, offset_ms: Math.round(p.getTime() * 1000) });
+    const x = beatIndexAt(beats, p.getTime());
+    const r = Math.round(x);
+    patch({ start_beat: Math.abs(x - r) < 0.2 ? r : Math.round(x * 100) / 100, offset_ms: 0 });
+  };
+
+  const startTime = useMemo(
+    () => (file ? beatTime(beats ?? [], file.start_beat) + file.offset_ms / 1000 : 0),
+    [file, beats],
+  );
 
   return (
     <aside className="tab-panel">
       <div className="tab-head">
-        <div className="tab-tracks">
-          {(data?.tracks ?? []).map((t, i) => (
-            <button key={t.stem} className={`ghost ${i === trackIdx ? "active" : ""}`} onClick={() => setTrackIdx(i)}>{t.name}</button>
+        <div className="tab-sources">
+          {(files ?? []).map((f) => (
+            <button key={f.id} className={`ghost ${f.id === active ? "active" : ""}`} title={f.name} onClick={() => setActive(f.id)}>
+              {f.name.replace(/\.[^.]+$/, "")}
+            </button>
           ))}
+          {hasAuto && (
+            <button className={`ghost ${active === AUTO ? "active" : ""}`} title="Tablatura gerada automaticamente das guitarras separadas" onClick={() => setActive(AUTO)}>
+              Automática
+            </button>
+          )}
         </div>
+        {file && (
+          <button className="ghost icon-btn" title={`Remover "${file.name}" desta música`} onClick={() => void remove()}>
+            <Icon name="trash" size={13} />
+          </button>
+        )}
+        <button className="ghost icon-btn" disabled={busy} title="Importar tablatura (Guitar Pro .gp/.gp3/.gp4/.gp5/.gpx ou MusicXML)" onClick={() => fileInput.current?.click()}>
+          <Icon name="plus" size={14} />
+        </button>
         {link && (
           <button className="ghost icon-btn" title="Ver esta música no Songsterr (abre no navegador)" onClick={() => void api.openExternal(link)}>
             <Icon name="external" size={14} />
           </button>
         )}
-        <button className="ghost icon-btn" title="Fechar tablatura" onClick={onClose}><Icon name="close" size={13} /></button>
+        <button className="ghost icon-btn" title="Fechar tablatura" onClick={p.onClose}><Icon name="close" size={13} /></button>
+        <input ref={fileInput} type="file" hidden accept=".gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.xml,.mxl,.capx"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
       </div>
-      <div className="tab-scroll" ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
-        {data ? (
-          <div style={{ height: rows.length * ROW_H + 40, position: "relative" }} onClick={onClick}>
-            <canvas ref={canvasRef} className="tab-canvas" style={{ top: scrollTop, width, height: viewH }} />
+
+      {file && (
+        <div className="tab-controls">
+          <div className="tc-row">
+            {stems.length > 0 && (
+              <div className="seg" title="Faixa separada que esta tablatura acompanha">
+                {stems.map((s) => (
+                  <button key={s} className={file.stem === s ? "active" : ""} onClick={() => chooseStem(s)}>{stemLabel(s, song.stems)}</button>
+                ))}
+              </div>
+            )}
+            {file.stem && song.stems.includes(file.stem) && (
+              <button className={`ghost small-btn ${p.solo[file.stem] ? "active" : ""}`} title="Ouvir só esta faixa (solo no mixer)" onClick={() => p.onSoloStem(file.stem!)}>
+                Isolar
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="tab-wait">
-            {error ? <span className="error-text">{error}</span> : <><div className="spinner" /><span>Transcrevendo as guitarras…</span></>}
+          <div className="tc-row">
+            {tracks.length > 1 && (
+              <select value={Math.min(file.track, tracks.length - 1)} title="Faixa do arquivo" onChange={(e) => patch({ track: Number(e.target.value) })}>
+                {tracks.map((t, i) => <option key={i} value={i}>{t}</option>)}
+              </select>
+            )}
+            <div className="seg" title="Notação">
+              <button className={notation === "tab" ? "active" : ""} onClick={() => setNotation("tab")}>Tab</button>
+              <button className={notation === "score-tab" ? "active" : ""} onClick={() => setNotation("score-tab")}>Partitura + tab</button>
+            </div>
           </div>
-        )}
-      </div>
-      {data && <div className="tab-foot">Tablatura gerada automaticamente a partir da faixa separada · afinação padrão</div>}
+          <div className="tc-row sync" title="Sincronia: em que ponto da gravação começa o compasso 1 do arquivo">
+            <span className="muted">Início</span>
+            <button className="ghost small-btn" title="Uma batida antes" onClick={() => patch({ start_beat: file.start_beat - 1 })}>−</button>
+            <span className="tc-time">{formatTime(Math.max(0, startTime))}</span>
+            <button className="ghost small-btn" title="Uma batida depois" onClick={() => patch({ start_beat: file.start_beat + 1 })}>+</button>
+            <button className="ghost small-btn" title="O compasso 1 começa na posição atual da música" onClick={setStartHere}>Aqui</button>
+            <select value={file.beat_ratio} title="Pulso: quantas batidas detectadas por semínima do arquivo" onChange={(e) => patch({ beat_ratio: Number(e.target.value) })}>
+              <option value={0.5}>½×</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+            </select>
+            <button className="ghost small-btn" title="Adiantar 20 ms" onClick={() => patch({ offset_ms: file.offset_ms - 20 })}>◂</button>
+            <span className="tc-time" title="Ajuste fino">{file.offset_ms > 0 ? "+" : ""}{file.offset_ms} ms</span>
+            <button className="ghost small-btn" title="Atrasar 20 ms" onClick={() => patch({ offset_ms: file.offset_ms + 20 })}>▸</button>
+          </div>
+        </div>
+      )}
+
+      {error && <div className="tab-error">{error}</div>}
+
+      {active === AUTO ? (
+        <AutoTabView song={song} getTime={p.getTime} playing={p.playing} onSeek={p.onSeek} />
+      ) : file ? (
+        <AlphaTabView
+          key={file.id}
+          url={`/api/songs/${song.id}/tabfiles/${file.id}`}
+          track={file.track}
+          notation={notation}
+          beats={beats}
+          sync={file}
+          getTime={p.getTime}
+          playing={p.playing}
+          onSeek={p.onSeek}
+          onTracks={onTracks}
+          onError={setError}
+        />
+      ) : files ? (
+        <div className="tab-empty" onClick={() => fileInput.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void upload(f); }}>
+          <Icon name="tab" size={28} />
+          <span>Importe uma tablatura</span>
+          <span className="muted small">Guitar Pro (.gp, .gp3, .gp4, .gp5, .gpx) ou MusicXML · arraste ou clique</span>
+        </div>
+      ) : (
+        <div className="tab-wait"><div className="spinner" /></div>
+      )}
     </aside>
   );
 }

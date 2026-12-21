@@ -465,6 +465,62 @@ def stem_file(song_id: str, stem: str) -> FileResponse:
     return FileResponse(path, media_type="audio/flac", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/api/songs/{song_id}/tabfiles")
+def list_tabfiles(song_id: str) -> list[dict[str, Any]]:
+    from . import tabfiles
+    _get(song_id)
+    return tabfiles.list_files(storage.song_dir(song_id))
+
+
+@app.post("/api/songs/{song_id}/tabfiles")
+async def upload_tabfile(song_id: str, file: UploadFile = File(...)) -> dict[str, Any]:
+    from . import tabfiles
+    _get(song_id)
+    data = await file.read(tabfiles.MAX_BYTES + 1)
+    try:
+        return tabfiles.add(storage.song_dir(song_id), file.filename or "tab", data)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/songs/{song_id}/tabfiles/{fid}")
+def get_tabfile(song_id: str, fid: str) -> FileResponse:
+    from . import tabfiles
+    _get(song_id)
+    p = tabfiles.path_of(storage.song_dir(song_id), fid)
+    if not p:
+        raise HTTPException(404, "Arquivo de tablatura não encontrado.")
+    return FileResponse(p, media_type="application/octet-stream", headers={"Cache-Control": "no-cache"})
+
+
+class TabFilePatch(BaseModel):
+    track: int | None = Field(None, ge=0, le=200)
+    stem: str | None = None
+    start_beat: float | None = Field(None, ge=-64, le=100000)
+    beat_ratio: float | None = Field(None, gt=0, le=8)
+    offset_ms: int | None = Field(None, ge=-5000, le=5000)
+
+
+@app.patch("/api/songs/{song_id}/tabfiles/{fid}")
+def patch_tabfile(song_id: str, fid: str, body: TabFilePatch) -> dict[str, Any]:
+    from . import tabfiles
+    _get(song_id)
+    patch = body.model_dump(exclude_unset=True)
+    item = tabfiles.update(storage.song_dir(song_id), fid, patch)
+    if not item:
+        raise HTTPException(404, "Arquivo de tablatura não encontrado.")
+    return item
+
+
+@app.delete("/api/songs/{song_id}/tabfiles/{fid}")
+def delete_tabfile(song_id: str, fid: str) -> dict[str, bool]:
+    from . import tabfiles
+    _get(song_id)
+    if not tabfiles.remove(storage.song_dir(song_id), fid):
+        raise HTTPException(404, "Arquivo de tablatura não encontrado.")
+    return {"ok": True}
+
+
 _tab_jobs: dict[str, str] = {}  # song id -> "working" | error message
 _tab_lock = threading.Lock()
 
