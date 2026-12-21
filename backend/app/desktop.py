@@ -134,12 +134,33 @@ def set_window_icon() -> None:
         time.sleep(0.1)
     if not hwnd:
         return
+    apply_icon(hwnd)
+
+
+_icons: dict[int, int] = {}
+
+
+def apply_icon(hwnd) -> None:
+    """Set the logo as the window's icons AND its window-class icons. The class icon is what
+    Windows falls back to (taskbar, Alt+Tab) whenever the window is restyled, e.g. when it
+    switches to full screen, so without it the generic icon came back now and then."""
     load = user32.LoadImageW
     load.restype = ctypes.c_void_p
-    for size, which in ((32, 0), (256, 1)):  # ICON_SMALL, ICON_BIG
-        h = load(None, str(ICON), 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+    set_class = getattr(user32, "SetClassLongPtrW", None) or user32.SetClassLongW
+    set_class.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+    for size, which, cls in ((32, 0, -34), (256, 1, -14)):  # ICON_SMALL/GCLP_HICONSM, ICON_BIG/GCLP_HICON
+        h = _icons.get(size) or load(None, str(ICON), 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
         if h:
+            _icons[size] = h
             user32.SendMessageW(hwnd, 0x80, which, ctypes.c_void_p(h))  # WM_SETICON
+            set_class(hwnd, cls, ctypes.c_void_p(h))
+
+
+def keep_icon() -> None:
+    """Re-apply the icon a few times after start and after full-screen switches."""
+    hwnd = own_window()
+    if hwnd and ICON.exists():
+        apply_icon(hwnd)
 
 
 class ServerThread(threading.Thread):
@@ -187,6 +208,8 @@ def main() -> None:
 
         def toggle_fullscreen(self) -> None:
             window.toggle_fullscreen()
+            for delay in (0.1, 0.5):
+                threading.Timer(delay, keep_icon).start()
 
     # Opens in full screen (no title bar/taskbar); F11 switches to a normal window and back.
     window = webview.create_window(
@@ -202,6 +225,8 @@ def main() -> None:
 
     def boot() -> None:
         set_window_icon()
+        for delay in (1, 3, 8):  # WebView2/WinForms can reset it while the page loads
+            threading.Timer(delay, keep_icon).start()
         # Wait for the real startup (PyTorch/GPU detection can take a while on a busy PC):
         # the splash idles meanwhile. No artificial delay once the server answers.
         started = time.monotonic()
