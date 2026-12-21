@@ -13,6 +13,9 @@ import sys
 import threading
 import time
 import urllib.request
+
+# let the opening screen play its sound signature without a click
+os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--autoplay-policy=no-user-gesture-required")
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -342,5 +342,70 @@
   };
 })();
 </script>
+<script>
+// Sound signature, synthesised with Web Audio (no files), timed with the animation:
+// 0.7 s a soft air movement rises with the dots · deep low tone under the waves ·
+// 4.0–5.5 s a resonant chord blooms as the symbol forms, then decays slowly.
+(() => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  let ac;
+  try { ac = new AC(); } catch { return; }
+  const T0 = ac.currentTime + 0.05;
+  const at = (s) => T0 + s;
+  const master = ac.createGain(); master.gain.value = 0.55;
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+  master.connect(comp).connect(ac.destination);
+
+  // shared reverb (synthetic decaying noise impulse): the slow-fading resonance
+  const verb = ac.createConvolver();
+  const len = Math.round(ac.sampleRate * 4.5), ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  verb.buffer = ir;
+  const wet = ac.createGain(); wet.gain.value = 0.5; verb.connect(wet).connect(master);
+
+  // 1) air: filtered noise, swelling with the particles, a slow filter sweep = moving air
+  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const noise = ac.createBufferSource(); noise.buffer = nb; noise.loop = true;
+  const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(350, at(0.7)); bp.frequency.exponentialRampToValueAtTime(1800, at(3.6));
+  bp.frequency.exponentialRampToValueAtTime(600, at(5.5)); bp.frequency.exponentialRampToValueAtTime(300, at(7.5));
+  const airG = ac.createGain(); airG.gain.setValueAtTime(0, at(0));
+  airG.gain.linearRampToValueAtTime(0, at(0.7)); airG.gain.linearRampToValueAtTime(0.05, at(3.3));
+  airG.gain.linearRampToValueAtTime(0.07, at(4.6)); airG.gain.exponentialRampToValueAtTime(0.0005, at(7.2));
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  if (pan) { pan.pan.setValueAtTime(-0.4, at(0.7)); pan.pan.linearRampToValueAtTime(0.4, at(3.3)); pan.pan.linearRampToValueAtTime(0, at(5)); }
+  noise.connect(bp).connect(airG); (pan ? airG.connect(pan) : airG).connect(master); airG.connect(verb);
+  noise.start(at(0.6)); noise.stop(at(7.6));
+
+  // 2) deep tone: low sine pair, slight detune = slow beating, under the waves
+  const lowG = ac.createGain(); lowG.gain.setValueAtTime(0, at(0));
+  lowG.gain.linearRampToValueAtTime(0, at(1.2)); lowG.gain.linearRampToValueAtTime(0.16, at(4.0));
+  lowG.gain.linearRampToValueAtTime(0.22, at(5.5)); lowG.gain.exponentialRampToValueAtTime(0.0005, at(7.4));
+  lowG.connect(master);
+  for (const f of [55, 55.4]) { const o = ac.createOscillator(); o.frequency.value = f; o.connect(lowG); o.start(at(1)); o.stop(at(7.6)); }
+
+  // 3) resonance: a soft open chord (A: A2 E3 B3 E4) blooms as the symbol forms, then rings out
+  [[110, .05], [164.8, .04], [246.9, .03], [329.6, .022], [659.3, .008]].forEach(([f, v], i) => {
+    const o = ac.createOscillator(); o.type = i < 2 ? "sine" : "triangle"; o.frequency.value = f * (1 + (Math.random() - .5) * .002);
+    const g = ac.createGain(); g.gain.setValueAtTime(0, at(0));
+    g.gain.linearRampToValueAtTime(0, at(4.0 + i * 0.12)); g.gain.linearRampToValueAtTime(v, at(5.5));
+    g.gain.setTargetAtTime(0.0001, at(5.6), 0.55);
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200;
+    o.connect(lp).connect(g); g.connect(master); g.connect(verb);
+    o.start(at(3.9)); o.stop(at(8));
+  });
+
+  // a soft low "landing" when the symbol locks in
+  const k = ac.createOscillator(), kg = ac.createGain();
+  k.frequency.setValueAtTime(90, at(5.45)); k.frequency.exponentialRampToValueAtTime(42, at(6.2));
+  kg.gain.setValueAtTime(0, at(5.45)); kg.gain.linearRampToValueAtTime(0.18, at(5.5)); kg.gain.exponentialRampToValueAtTime(0.0005, at(6.6));
+  k.connect(kg); kg.connect(master); kg.connect(verb); k.start(at(5.4)); k.stop(at(6.8));
+
+  // if autoplay is blocked, start on the first interaction instead
+  if (ac.state !== "running") ac.resume().catch(() => {});
+})();
+</script>
 </body>
 </html>
