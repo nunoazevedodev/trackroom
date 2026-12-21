@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import re
 import os
 import logging
@@ -31,7 +32,30 @@ worker = Worker()
 HARDWARE: dict[str, Any] = {}
 
 
+HW_CACHE = config.DATA_DIR / "hardware.json"
+HW_CACHE_DAYS = 7
+
+
 def _detect_hardware() -> dict:
+    """GPU/CPU info. Detecting it loads PyTorch in a subprocess (~6 s, ~1 GB RAM for a moment),
+    so the result is cached for a week instead of redone at every launch."""
+    try:
+        if time.time() - HW_CACHE.stat().st_mtime < HW_CACHE_DAYS * 86400:
+            cached = json.loads(HW_CACHE.read_text(encoding="utf-8"))
+            if cached.get("recommended_device"):
+                return cached
+    except (OSError, ValueError):
+        pass
+    info = _probe_hardware()
+    if "error" not in info:
+        try:
+            HW_CACHE.write_text(json.dumps(info), encoding="utf-8")
+        except OSError:
+            pass
+    return info
+
+
+def _probe_hardware() -> dict:
     try:
         out = subprocess.run(
             [sys.executable, "-m", "app.hwinfo"], cwd=str(config.ROOT_DIR / "backend"),
@@ -472,7 +496,9 @@ def stem_file(song_id: str, stem: str) -> FileResponse:
     path = storage.song_dir(song_id) / "stems" / f"{stem}.flac"
     if not path.exists():
         raise HTTPException(410, "Arquivo da faixa ausente no disco. Use 'Processar novamente'.")
-    return FileResponse(path, media_type="audio/flac", headers={"Cache-Control": "no-cache"})
+    # no-store: the files are already on this disk; letting the webview cache them kept a
+    # second copy of every song (hundreds of MB) in its browser cache.
+    return FileResponse(path, media_type="audio/flac", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/songs/{song_id}/tabfiles")
