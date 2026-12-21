@@ -222,12 +222,25 @@ tela; as faixas encolhem ao lado). Nele:
   (já com velocidade, buscas e loop) é convertido para o tempo da partitura e enviado com
   `output.updatePosition()`; o alphaTab move o cursor, destaca as notas e rola sozinho. Clicar numa
   nota faz o caminho inverso (`handler.seekTo` → tempo da gravação → `seek` do app).
-- **Sincronia** (`frontend/src/tabs/scoreSync.ts`): cada semínima da partitura, em ordem de
-  execução (repetições incluídas, pelo `tickCache` do alphaTab), é ancorada numa batida detectada da
-  gravação: semínima *q* → batida `início + pulso × q`. Assim o cursor acompanha as variações de
-  andamento da gravação batida a batida. Ajustes no painel: **Início** (−/+ uma batida, ou "Aqui" =
-  posição atual), **pulso** (½×, 1×, 2× quando a detecção pegou metade/dobro do andamento) e ajuste
-  fino em ms.
+- **Sincronia automática** (`backend/app/tab_align.py`): ao abrir um arquivo pela primeira vez, o
+  navegador extrai as notas da partitura (todas as faixas com altura definida, em ordem de execução,
+  repetições incluídas) e o servidor as alinha à gravação:
+  1. a partitura vira uma sequência de tempos (semínimas; colcheias se houver compassos como 7/8),
+     cada um com as notas que soam (12 classes de altura) e o padrão rítmico dentro do tempo;
+  2. a gravação vira a mesma coisa batida a batida, a partir das faixas separadas de guitarra, baixo
+     e outros (sem voz e bateria);
+  3. um DTW de subsequência casa as duas com a regra "1 tempo da partitura = 1 batida", podendo
+     pular trechos (introdução, partes a mais ou a menos) com penalidade, e testando a grade da
+     gravação em ½×, 1× e 2× (quando o detector pegou metade/dobro do pulso) — escolhe a de menor custo.
+  O resultado são âncoras (tempo da partitura → tempo da gravação) em cada tempo, guardadas em
+  `tabfiles/<id>.sync.json`. No painel só sobram o ajuste fino (±20 ms) e "Refazer".
+  Medido (ataque médio da gravação onde caem as notas; 1,0 = acaso): Rock You Like A Hurricane
+  2,30 contra 2,14 do método antigo, melhor em todos os trechos de 30 s; Them Bones 1,52 contra 1,32.
+  Testei e descartei: DTW quadro a quadro (pior, 1,90), passos livres de 2:1 (comprimia a música,
+  1,78) e refinamento por ataques compasso a compasso (sem ganho) — ficou desligado.
+- **Limite:** a sincronia só é tão boa quanto o arquivo. Tablaturas incompletas ou com ritmo
+  transcrito diferente da gravação não alinham bem. Ao baixar, o app escolhe a versão cuja duração
+  mais se aproxima da gravação.
 - **Faixa separada**: escolher Guitarra solo / base / Baixo liga o arquivo a essa faixa, seleciona
   a faixa correspondente do arquivo pelo nome (lead/solo, rhythm/base, bass) e "Isolar" põe essa
   faixa em solo no mixer.

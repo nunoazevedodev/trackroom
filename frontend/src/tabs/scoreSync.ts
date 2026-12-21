@@ -126,3 +126,29 @@ export function barsFromTicks(
   }
   return out;
 }
+
+/** Sync map from automatic-alignment anchors [(score ms, audio s)], plus a fine offset. */
+export function mapFromAnchors(anchors: [number, number][], offsetMs: number): SyncMap {
+  const off = offsetMs / 1000;
+  return { score: anchors.map((a) => a[0]), audio: anchors.map((a) => a[1] + off) };
+}
+
+/** Score ms of every eighth-note boundary (the alignment grid), playback order.
+ * Eighths (not quarters) so odd meters like 7/8 (3.5 quarters) fit the grid exactly. */
+export function quarterTimes(bars: ScoreBar[]): number[] {
+  return alignGrid(bars).times;
+}
+
+/** Alignment grid: quarter notes, or eighth notes when the score has odd meters (7/8, 5/8…). */
+export function alignGrid(bars: ScoreBar[]): { unit: "quarter" | "eighth"; times: number[] } {
+  const eighth = bars.some((b) => Math.abs(b.quarters - Math.round(b.quarters)) > 1e-6);
+  const per_q = eighth ? 2 : 1;
+  const out: number[] = [];
+  for (const bar of bars) {
+    const n = Math.max(1, Math.round(bar.quarters * per_q));
+    const per = (bar.endMs - bar.startMs) / n;
+    for (let j = 0; j < n; j++) out.push(bar.startMs + j * per);
+  }
+  if (bars.length) out.push(bars[bars.length - 1].endMs);
+  return { unit: eighth ? "eighth" : "quarter", times: out };
+}

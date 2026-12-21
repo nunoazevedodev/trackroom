@@ -81,6 +81,9 @@ export const api = {
   patchTabFile: (id: string, fid: string, patch: Partial<TabFile>) =>
     req<TabFile>(`/api/songs/${id}/tabfiles/${fid}`, json("PATCH", patch)),
   deleteTabFile: (id: string, fid: string) => req<unknown>(`/api/songs/${id}/tabfiles/${fid}`, { method: "DELETE" }),
+  tabSync: (id: string, fid: string) => req<{ anchors: [number, number][] | null }>(`/api/songs/${id}/tabfiles/${fid}/sync`),
+  alignTab: (id: string, fid: string, notes: [number, number, number][], quarters_ms: number[], unit: "quarter" | "eighth") =>
+    req<{ anchors: [number, number][] }>(`/api/songs/${id}/tabfiles/${fid}/align`, json("POST", { notes, quarters_ms, unit })),
   tabs: (id: string) => req<TabData>(`/api/songs/${id}/tabs`),
   songsterr: (id: string) => req<{ url: string | null }>(`/api/songs/${id}/songsterr`),
   openExternal: (url: string) => req<unknown>("/api/open-url", json("POST", { url })),

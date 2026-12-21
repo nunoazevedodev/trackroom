@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as alphaTab from "@coderline/alphatab";
-import { audioToScore, barsFromTicks, buildSyncMap, scoreToAudio, type SyncMap, type SyncSettings } from "../tabs/scoreSync";
+import { api as server } from "../api";
+import { audioToScore, barsFromTicks, buildSyncMap, mapFromAnchors, alignGrid, scoreToAudio, type SyncMap, type SyncSettings } from "../tabs/scoreSync";
 
 interface Props {
   /** URL of the Guitar Pro / MusicXML file. */
@@ -15,6 +16,47 @@ interface Props {
   onSeek: (t: number) => void;
   onTracks: (names: string[]) => void;
   onError: (msg: string | null) => void;
+  songId: string;
+  fileId: string;
+  /** Re-run the automatic alignment when this number changes. */
+  realign: number;
+  onSyncStatus: (s: SyncStatus) => void;
+}
+
+export type SyncStatus = "aligning" | "auto" | "manual";
+
+/** Notes of the pitched tracks in playback order: [start ms, end ms, MIDI pitch]. */
+function scoreNotes(api: alphaTab.AlphaTabApi, bars: ReturnType<typeof barsFromTicks>): [number, number, number][] {
+  const score = api.score;
+  const lookups = api.tickCache?.masterBars ?? [];
+  if (!score) return [];
+  const out: [number, number, number][] = [];
+  lookups.forEach((lk, k) => {
+    const bar = bars[k];
+    if (!bar) return;
+    const toMs = (tick: number) => bar.startMs + ((tick - lk.start) / Math.max(1, lk.end - lk.start)) * (bar.endMs - bar.startMs);
+    const mi = lk.masterBar.index;
+    for (const track of score.tracks) {
+      if (/voc|voice|voz|lyric/i.test(track.name)) continue;
+      for (const staff of track.staves) {
+        if (staff.isPercussion) continue;
+        const b = staff.bars[mi];
+        if (!b) continue;
+        for (const voice of b.voices) {
+          for (const beat of voice.beats) {
+            if (beat.isRest) continue;
+            const t0 = lk.start + beat.playbackStart;
+            const t1 = t0 + beat.playbackDuration;
+            for (const n of beat.notes) {
+              if (n.isDead || n.isTieDestination) continue;
+              out.push([Math.round(toMs(t0)), Math.round(toMs(t1)), n.realValue]);
+            }
+          }
+        }
+      }
+    }
+  });
+  return out;
 }
 
 /**
@@ -33,6 +75,8 @@ export default function AlphaTabView(p: Props) {
   const scoreRef = useRef<alphaTab.model.Score | null>(null);
   const mapRef = useRef<SyncMap | null>(null);
   const barsRef = useRef<ReturnType<typeof barsFromTicks>>([]);
+  const anchorsRef = useRef<[number, number][] | null>(null);
+  const autoSyncRef = useRef<(force: boolean) => Promise<void>>(async () => {});
   const lastMs = useRef(-1);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,7 +105,7 @@ export default function AlphaTabView(p: Props) {
     const api = new alphaTab.AlphaTabApi(host, settings);
     apiRef.current = api;
     // Inspection hook (used by the sync test): window.__trackroomTab.api / .map()
-    (window as unknown as Record<string, unknown>).__trackroomTab = { api, map: () => mapRef.current };
+    (window as unknown as Record<string, unknown>).__trackroomTab = { api, map: () => mapRef.current, notes: () => scoreNotes(api, barsRef.current) };
     setReady(false);
     setLoading(true);
     lastMs.current = -1;
@@ -79,6 +123,7 @@ export default function AlphaTabView(p: Props) {
       })));
       mapRef.current = buildSyncMap(barsRef.current, props.current.beats, props.current.sync);
       lastMs.current = -1;
+      void autoSync(false);
     });
     api.playerReady.on(() => {
       const output = api.player?.output as unknown as alphaTab.synth.IExternalMediaSynthOutput | undefined;
@@ -100,6 +145,31 @@ export default function AlphaTabView(p: Props) {
       }
       setReady(true);
     });
+
+    // Automatic sync: reuse saved anchors, or align the score's notes to the recording.
+    const autoSync = async (force: boolean) => {
+      const { songId, fileId } = props.current;
+      try {
+        let anchors = force ? null : (await server.tabSync(songId, fileId)).anchors;
+        if (!anchors) {
+          props.current.onSyncStatus("aligning");
+          const notes = scoreNotes(api, barsRef.current);
+          const grid = alignGrid(barsRef.current);
+          anchors = (await server.alignTab(songId, fileId, notes, grid.times, grid.unit)).anchors;
+        }
+        if (apiRef.current !== api) return;
+        anchorsRef.current = anchors;
+        mapRef.current = mapFromAnchors(anchors, props.current.sync.offset_ms);
+        lastMs.current = -1;
+        props.current.onSyncStatus("auto");
+      } catch (e) {
+        if (apiRef.current !== api) return;
+        anchorsRef.current = null;
+        props.current.onSyncStatus("manual");
+        props.current.onError(`Sincronia automática indisponível (${(e as Error).message}). Usando o ajuste manual.`);
+      }
+    };
+    autoSyncRef.current = autoSync;
 
     let alive = true;
     fetch(p.url)
@@ -136,9 +206,14 @@ export default function AlphaTabView(p: Props) {
 
   // Sync settings or beat grid changed: rebuild the map (no reload needed).
   useEffect(() => {
-    if (barsRef.current.length) mapRef.current = buildSyncMap(barsRef.current, p.beats, p.sync);
+    if (anchorsRef.current) mapRef.current = mapFromAnchors(anchorsRef.current, p.sync.offset_ms);
+    else if (barsRef.current.length) mapRef.current = buildSyncMap(barsRef.current, p.beats, p.sync);
     lastMs.current = -1;
   }, [p.sync.start_beat, p.sync.beat_ratio, p.sync.offset_ms, p.beats]);
+
+  useEffect(() => {
+    if (p.realign > 0 && barsRef.current.length) void autoSyncRef.current(true);
+  }, [p.realign]);
 
   // Mirror play/pause so alphaTab animates the cursor and auto-scrolls.
   useEffect(() => {

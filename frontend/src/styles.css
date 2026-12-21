@@ -484,3 +484,7 @@ progress::-webkit-progress-value { background: var(--accent); transition: width 
 .at-cursor-beat { background: #111; width: 2px; }
 .at-highlight * { fill: #d4380d; stroke: #d4380d; }
 .at-selection div { background: rgba(20, 20, 20, 0.1); }
+.tc-spacer { flex: 1; }
+.sync-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.sync-badge.auto::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #4caf50; }
+.spinner.tiny { width: 11px; height: 11px; border-width: 1.5px; }

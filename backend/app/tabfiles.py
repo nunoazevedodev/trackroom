@@ -40,7 +40,7 @@ def _save(song_dir: Path, items: list[dict[str, Any]]) -> None:
 
 
 def list_files(song_dir: Path) -> list[dict[str, Any]]:
-    return [{**DEFAULTS, **i} for i in _index(song_dir)]
+    return [{**DEFAULTS, **i, "aligned": sync_path(song_dir, i["id"]).exists()} for i in _index(song_dir)]
 
 
 def add(song_dir: Path, name: str, data: bytes) -> dict[str, Any]:
@@ -80,6 +80,27 @@ def update(song_dir: Path, fid: str, patch: dict[str, Any]) -> dict[str, Any] | 
     return None
 
 
+def sync_path(song_dir: Path, fid: str) -> Path:
+    return _dir(song_dir) / f"{fid}.sync.json"
+
+
+def get_sync(song_dir: Path, fid: str) -> list | None:
+    p = sync_path(song_dir, fid)
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+
+
+def set_sync(song_dir: Path, fid: str, anchors: list) -> None:
+    p = sync_path(song_dir, fid)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(anchors), encoding="utf-8")
+    tmp.replace(p)
+
+
 def remove(song_dir: Path, fid: str) -> bool:
     items = _index(song_dir)
     keep = [i for i in items if i["id"] != fid]
@@ -88,5 +109,6 @@ def remove(song_dir: Path, fid: str) -> bool:
     p = path_of(song_dir, fid)
     if p:
         p.unlink(missing_ok=True)
+    sync_path(song_dir, fid).unlink(missing_ok=True)
     _save(song_dir, keep)
     return True

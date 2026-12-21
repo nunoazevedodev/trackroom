@@ -512,6 +512,40 @@ def patch_tabfile(song_id: str, fid: str, body: TabFilePatch) -> dict[str, Any]:
     return item
 
 
+class AlignBody(BaseModel):
+    notes: list[tuple[float, float, int]] = Field(..., max_length=200000)
+    quarters_ms: list[float] = Field(..., max_length=50000)
+    unit: str = "quarter"  # grid: "quarter" or "eighth" (odd meters)
+
+
+@app.post("/api/songs/{song_id}/tabfiles/{fid}/align")
+def align_tabfile(song_id: str, fid: str, body: AlignBody) -> dict[str, Any]:
+    """Automatic sync: align the score's notes (sent by the browser) to the recording."""
+    from . import tab_align, tabfiles
+    song = _get(song_id)
+    d = storage.song_dir(song_id)
+    if not tabfiles.path_of(d, fid):
+        raise HTTPException(404, "Arquivo de tablatura não encontrado.")
+    beats = (song.get("analysis") or {}).get("beats")
+    try:
+        anchors = tab_align.align_beats(d, song["stems"] or [], body.notes, body.quarters_ms, beats or [],
+                                        eighth=body.unit == "eighth")
+        if os.environ.get("TRACKROOM_TAB_REFINE"):  # experimental, off: didn't help in tests
+            anchors = tab_align.refine_with_onsets(d, song["stems"] or [], body.notes, anchors)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    tabfiles.set_sync(d, fid, anchors)
+    tabfiles.update(d, fid, {"offset_ms": 0})
+    return {"anchors": anchors}
+
+
+@app.get("/api/songs/{song_id}/tabfiles/{fid}/sync")
+def tabfile_sync(song_id: str, fid: str) -> dict[str, Any]:
+    from . import tabfiles
+    _get(song_id)
+    return {"anchors": tabfiles.get_sync(storage.song_dir(song_id), fid)}
+
+
 @app.delete("/api/songs/{song_id}/tabfiles/{fid}")
 def delete_tabfile(song_id: str, fid: str) -> dict[str, bool]:
     from . import tabfiles

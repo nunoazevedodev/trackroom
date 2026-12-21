@@ -4,7 +4,7 @@ import { stemLabel } from "../labels";
 import { formatTime } from "../labels";
 import { beatIndexAt, beatTime } from "../tabs/scoreSync";
 import type { Song } from "../types";
-import AlphaTabView from "./AlphaTabView";
+import AlphaTabView, { type SyncStatus } from "./AlphaTabView";
 import AutoTabView from "./AutoTabView";
 import { Icon } from "./ui";
 
@@ -52,6 +52,8 @@ export default function TabPanel(p: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("aligning");
+  const [realign, setRealign] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const saveTimer = useRef(0);
   const hasAuto = song.stems.some((s) => s.startsWith("guitar"));
@@ -200,20 +202,25 @@ export default function TabPanel(p: Props) {
               <button className={notation === "score-tab" ? "active" : ""} onClick={() => setNotation("score-tab")}>Partitura + tab</button>
             </div>
           </div>
-          <div className="tc-row sync" title="Sincronia: em que ponto da gravação começa o compasso 1 do arquivo">
-            <span className="muted">Início</span>
-            <button className="ghost small-btn" title="Uma batida antes" onClick={() => patch({ start_beat: file.start_beat - 1 })}>−</button>
-            <span className="tc-time">{formatTime(Math.max(0, startTime))}</span>
-            <button className="ghost small-btn" title="Uma batida depois" onClick={() => patch({ start_beat: file.start_beat + 1 })}>+</button>
-            <button className="ghost small-btn" title="O compasso 1 começa na posição atual da música" onClick={setStartHere}>Aqui</button>
-            <select value={file.beat_ratio} title="Pulso: quantas batidas detectadas por semínima do arquivo" onChange={(e) => patch({ beat_ratio: Number(e.target.value) })}>
-              <option value={0.5}>½×</option>
-              <option value={1}>1×</option>
-              <option value={2}>2×</option>
-            </select>
-            <button className="ghost small-btn" title="Adiantar 20 ms" onClick={() => patch({ offset_ms: file.offset_ms - 20 })}>◂</button>
-            <span className="tc-time" title="Ajuste fino">{file.offset_ms > 0 ? "+" : ""}{file.offset_ms} ms</span>
-            <button className="ghost small-btn" title="Atrasar 20 ms" onClick={() => patch({ offset_ms: file.offset_ms + 20 })}>▸</button>
+          <div className="tc-row sync">
+            {syncStatus === "manual" ? (
+              <>
+                <span className="muted" title="Em que ponto da gravação começa o compasso 1 do arquivo">Início</span>
+                <button className="ghost small-btn" title="Uma batida antes" onClick={() => patch({ start_beat: file.start_beat - 1 })}>−</button>
+                <span className="tc-time">{formatTime(Math.max(0, startTime))}</span>
+                <button className="ghost small-btn" title="Uma batida depois" onClick={() => patch({ start_beat: file.start_beat + 1 })}>+</button>
+                <button className="ghost small-btn" title="O compasso 1 começa na posição atual da música" onClick={setStartHere}>Aqui</button>
+              </>
+            ) : (
+              <span className={`sync-badge ${syncStatus}`}>
+                {syncStatus === "aligning" ? <><span className="spinner tiny" /> Sincronizando com a gravação…</> : "Sincronia automática"}
+              </span>
+            )}
+            <span className="tc-spacer" />
+            <button className="ghost small-btn" title="Tablatura um pouco adiantada: atrasa 20 ms" onClick={() => patch({ offset_ms: file.offset_ms - 20 })}>◂</button>
+            <span className="tc-time" title="Ajuste fino da sincronia">{file.offset_ms > 0 ? "+" : ""}{file.offset_ms} ms</span>
+            <button className="ghost small-btn" title="Tablatura um pouco atrasada: adianta 20 ms" onClick={() => patch({ offset_ms: file.offset_ms + 20 })}>▸</button>
+            <button className="ghost small-btn" disabled={syncStatus === "aligning"} title="Refazer a sincronia automática" onClick={() => { patch({ offset_ms: 0 }); setRealign((n) => n + 1); }}>Refazer</button>
           </div>
         </div>
       )}
@@ -235,6 +242,10 @@ export default function TabPanel(p: Props) {
           onSeek={p.onSeek}
           onTracks={onTracks}
           onError={setError}
+          songId={song.id}
+          fileId={file.id}
+          realign={realign}
+          onSyncStatus={setSyncStatus}
         />
       ) : files ? (
         <div className="tab-empty" onClick={() => fileInput.current?.click()}
