@@ -337,12 +337,6 @@ export default function Player({ song, system, folders, onChanged, onReprocess }
             <div style={{ width: 360 }}>
               <div className="small" style={{ marginBottom: 8 }}>Carregando faixas…</div>
               <progress value={loading} max={1} />
-              {song.duration && (
-                <p className="muted small">
-                  Cerca de {Math.round((song.duration * 44100 * 2 * 4 * song.stems.length) / 1024 ** 2)} MB de memória no navegador
-                  enquanto o projeto estiver aberto (áudio sem compressão, para sincronia exata).
-                </p>
-              )}
             </div>
           )}
         </div>
