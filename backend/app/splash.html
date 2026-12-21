@@ -1,15 +1,18 @@
 <!doctype html>
 <html lang="pt-BR">
 <!--
-  Track Room opening screen (desktop app). Shown by app/desktop.py while the
-  local server starts; self-contained (no network), animated with CSS and the
-  Web Animations API on transform/opacity only (GPU-composited, cheap).
+  Track Room opening screen (desktop app). Shown by app/desktop.py while the local
+  server starts. Self-contained (no network, no libraries): one Canvas 2D with a few
+  thousand particles and a hand-made 3D projection.
 
-  Lifecycle (driven from Python, never by a fixed timer):
-    intro  -> logo and name come in (~1.4 s)
-    idle   -> quiet breathing while the server is still loading
-    TR.ready() -> finishes the intro if needed, then fades to black and sets TR.done
-  Interaction: click/tap or Enter/Space on the logo = burst (bars and a sound wave).
+  Story (continuous, never a hard cut):
+    waves     three twisting ribbons of particles drift in depth, like a 3D spectrogram
+    converge  part of the particles leave the ribbons, each with its own delay and curve
+    logo      they settle into the Track Room symbol (tile + five bars); the bars breathe
+    dissolve  the symbol breaks back into particles that rejoin the ribbons
+  The cycle repeats while the server is loading. TR.ready() (from Python) waits until the
+  symbol has been shown once, then the particles scatter and the screen fades (TR.done).
+  Interaction: click / Enter = a ripple through the particles.
 -->
 <head>
 <meta charset="utf-8" />
@@ -17,169 +20,301 @@
 <title>Track Room</title>
 <style>
   /*__FONT_FACE__*/
-  :root {
-    --bg: #0a0a0a;
-    --ink: #ededed;
-    --muted: #737373;
-    --line: rgba(255, 255, 255, .10);
-    --ease-out: cubic-bezier(.16, .84, .3, 1);
-    --size: clamp(84px, 14vmin, 132px); /* logo size, scales with the window */
-  }
+  :root { --bg: #050505; --ink: #ededed; --muted: #6f6f6f; --ease-out: cubic-bezier(.16, .84, .3, 1); }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: var(--bg); overflow: hidden; }
   body {
-    display: grid; place-items: center; color: var(--ink); cursor: default; user-select: none;
-    font-family: "Jost Variable", "Jost", "Segoe UI", system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    color: var(--ink); cursor: default; user-select: none;
+    font-family: "Jost Variable", "Jost", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   }
-  .stage { display: flex; flex-direction: column; align-items: center; gap: calc(var(--size) * .42); }
-  .stage.leaving { animation: leave .55s var(--ease-out) forwards; }
-  @keyframes leave { to { opacity: 0; transform: scale(1.035); filter: blur(2px); } }
-
-  /* ---- field around the logo: sound rings ---- */
-  .field { position: relative; width: calc(var(--size) * 2.4); height: calc(var(--size) * 2.4); display: grid; place-items: center; }
-  .field > * { position: absolute; }
-  .ring {
-    width: calc(var(--size) * 1.05); height: calc(var(--size) * 1.05); border-radius: 30%;
-    border: 1px solid rgba(255, 255, 255, .22); opacity: 0; pointer-events: none;
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage { position: fixed; inset: 0; transition: opacity .7s var(--ease-out), filter .7s var(--ease-out); }
+  .stage.leaving { opacity: 0; filter: blur(2px); }
+  .caption {
+    position: fixed; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 14px;
+    pointer-events: none;
   }
-  .idle .ring { animation: ring 3.6s cubic-bezier(.2, .6, .3, 1) infinite; }
-  .idle .ring:nth-of-type(2) { animation-delay: 1.2s; }
-  .idle .ring:nth-of-type(3) { animation-delay: 2.4s; }
-  @keyframes ring {
-    0% { opacity: 0; transform: scale(1); border-radius: 30%; }
-    12% { opacity: .5; }
-    100% { opacity: 0; transform: scale(2.9); border-radius: 50%; }
-  }
-
-  /* ---- the logo (unchanged artwork) ---- */
-  .logo {
-    position: relative; width: var(--size); height: var(--size); cursor: pointer; outline: none;
-    opacity: 0; transform: scale(.9);
-    animation: logo-in 1.1s var(--ease-out) .1s forwards;
-    transition: filter .3s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .logo:hover { filter: drop-shadow(0 0 18px rgba(255, 255, 255, .08)); }
-  .logo:focus-visible { filter: drop-shadow(0 0 0 2px #fff); }
-  @keyframes logo-in { to { opacity: 1; transform: scale(1); } }
-  .logo svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .bar { transform-box: fill-box; transform-origin: center; }
-  .idle .bar { animation: breathe var(--d) ease-in-out var(--delay) infinite alternate; }
-  @keyframes breathe { from { transform: scaleY(1); } to { transform: scaleY(var(--amp)); } }
-  /* light sweeping across the surface, clipped to the tile */
-  .sheen { transform: translateX(-34px); }
-  .idle .sheen { animation: sheen 5.2s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
-  @keyframes sheen { 0% { transform: translateX(-34px); } 38%, 100% { transform: translateX(34px); } }
-
-  /* ---- name ---- */
   .name {
-    font-weight: 800; font-size: calc(var(--size) * .2); letter-spacing: .1em; padding-left: 0; white-space: nowrap;
-    color: var(--ink); opacity: 0; clip-path: inset(0 0 100% 0);
-    animation: name-in 1.2s var(--ease-out) .55s forwards;
+    font-weight: 800; letter-spacing: -.075em; white-space: nowrap; color: var(--ink);
+    opacity: 0; transform: translateY(6px); transition: opacity 1s var(--ease-out), transform 1s var(--ease-out), letter-spacing 1.2s var(--ease-out);
   }
-  @keyframes name-in { to { opacity: 1; letter-spacing: -.075em; clip-path: inset(0 0 0 0); } }
+  .name.hidden-spacing { letter-spacing: .08em; }
+  .name.show { opacity: 1; transform: none; }
   .name .reg { font-size: .32em; font-weight: 600; letter-spacing: 0; margin-left: .12em; vertical-align: super; position: relative; top: -.35em; }
-  .status {
-    margin-top: calc(var(--size) * -.28); font-size: 12px; letter-spacing: .12em; color: var(--muted);
-    opacity: 0; animation: fade-in .8s ease 1.6s forwards; min-height: 1.2em;
-  }
+  .status { font-size: 12px; letter-spacing: .12em; color: var(--muted); opacity: 0; transition: opacity 1s ease .4s; min-height: 1.2em; }
+  .status.show { opacity: 1; }
   .status::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.6s steps(4) infinite; }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75%, 100% { content: "..."; } }
-  @keyframes fade-in { to { opacity: 1; } }
-
   /* Not tied to prefers-reduced-motion on purpose: WebView2 reports it whenever Windows
      "Animation effects" is off (a common performance tweak), which would freeze the opening.
-     The motion here is slow, low-contrast and has no flashing. */
+     The motion is slow, low-contrast and has no flashing. */
 </style>
 </head>
 <body>
 <main class="stage" id="stage" aria-label="Track Room iniciando">
-  <div class="field">
-    <span class="ring"></span><span class="ring"></span><span class="ring"></span>
-
-    <div class="logo" id="logo" role="button" tabindex="0" aria-label="Track Room">
-      <!-- Same artwork as frontend/public/favicon.svg -->
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <defs>
-          <clipPath id="tile"><rect x="0.5" y="0.5" width="23" height="23" rx="6" /></clipPath>
-          <linearGradient id="light" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#fff" stop-opacity="0" />
-            <stop offset=".5" stop-color="#fff" stop-opacity=".13" />
-            <stop offset="1" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#141414" stroke="#ffffff" stroke-opacity=".35" />
-        <g clip-path="url(#tile)"><g transform="rotate(20 12 12)"><rect class="sheen" x="-6" y="-6" width="10" height="36" fill="url(#light)" /></g></g>
-        <g fill="#eeeeee">
-          <rect class="bar" style="--d:1.7s;--delay:-.4s;--amp:.78" x="4" y="9" width="2" height="6" rx="1" />
-          <rect class="bar" style="--d:2.3s;--delay:-1.1s;--amp:1.12" x="7.5" y="6" width="2" height="12" rx="1" />
-          <rect class="bar" style="--d:1.9s;--delay:-.2s;--amp:.86" x="11" y="4" width="2" height="16" rx="1" />
-          <rect class="bar" style="--d:2.6s;--delay:-1.6s;--amp:1.16" x="14.5" y="7" width="2" height="10" rx="1" />
-          <rect class="bar" style="--d:2.1s;--delay:-.9s;--amp:.8" x="18" y="8.5" width="2" height="7" rx="1" />
-        </g>
-      </svg>
-    </div>
+  <canvas id="c" tabindex="0" aria-label="Track Room"></canvas>
+  <div class="caption" id="caption">
+    <div class="name hidden-spacing" id="name">trackroom<sup class="reg">®</sup></div>
+    <div class="status" id="status">Iniciando</div>
   </div>
-  <div class="name">trackroom<sup class="reg">®</sup></div>
-  <div class="status" id="status">Iniciando</div>
 </main>
 
 <script>
 (() => {
+  const cv = document.getElementById("c");
+  const ctx = cv.getContext("2d");
+  const nameEl = document.getElementById("name");
+  const statusEl = document.getElementById("status");
+  const caption = document.getElementById("caption");
   const stage = document.getElementById("stage");
-  const logo = document.getElementById("logo");
-  const field = logo.parentElement;
-  const INTRO_MS = 1400;
-  const started = performance.now();
 
-  // After the intro, switch the logo to its quiet "breathing" state.
-  setTimeout(() => stage.classList.add("idle"), INTRO_MS);
+  // ---------- timeline (seconds) ----------
+  const WAVES = 1.5;     // ribbons only
+  const CONVERGE = 1.7;  // particles travel to the symbol
+  const HOLD = 1.6;      // symbol shown
+  const DISSOLVE = 1.6;  // back to the ribbons
+  const IDLE_WAVES = 2.2;
+  const CYCLE = CONVERGE + HOLD + DISSOLVE + IDLE_WAVES;
+  const FORMED_AT = WAVES + CONVERGE * 0.85; // ready() may leave after this
 
-  // ---- interaction: burst ----
-  let lastBurst = 0;
-  function burst() {
-    const now = performance.now();
-    if (now - lastBurst < 250 || stage.classList.contains("leaving")) return;
-    lastBurst = now;
-    // Bars jump like a meter hit by a transient, each with its own height and timing.
-    [...logo.querySelectorAll(".bar")].forEach((bar, i) => {
-      const peak = [1.45, 1.25, 1.12, 1.3, 1.5][i];
-      bar.animate(
-        [{ transform: "scaleY(1)" }, { transform: `scaleY(${peak})`, offset: .25 }, { transform: "scaleY(.82)", offset: .6 }, { transform: "scaleY(1)" }],
-        { duration: 520 + i * 40, delay: i * 18, easing: "cubic-bezier(.2,.7,.2,1)", composite: "replace" },
-      );
-    });
-    // The tile gives a little under the finger.
-    logo.animate([{ transform: "scale(1)" }, { transform: "scale(.95)", offset: .3 }, { transform: "scale(1)" }],
-      { duration: 380, easing: "cubic-bezier(.3,.7,.2,1)" });
-    // One strong wave + a softer echo.
-    [0, 140].forEach((delay, k) => {
-      const ring = document.createElement("span");
-      ring.className = "ring";
-      field.insertBefore(ring, logo);
-      ring.animate(
-        [{ opacity: k ? .35 : .7, transform: "scale(1)", borderRadius: "30%" }, { opacity: 0, transform: `scale(${k ? 2.6 : 3.2})`, borderRadius: "50%" }],
-        { duration: 900, delay, easing: "cubic-bezier(.15,.7,.25,1)", fill: "both" },
-      ).finished.then(() => ring.remove());
-    });
+  // ---------- sizing ----------
+  let W = 0, H = 0, DPR = 1, logoSize = 120, logoCx = 0, logoCy = 0;
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    logoSize = Math.max(96, Math.min(190, Math.min(W, H) * 0.2));
+    logoCx = W / 2; logoCy = H * 0.44;
+    caption.style.top = `${logoCy + logoSize * 0.62}px`;
+    nameEl.style.fontSize = `${Math.round(logoSize * 0.24)}px`;
+    buildTargets();
   }
-  logo.addEventListener("pointerdown", burst);
-  logo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); burst(); } });
 
-  // ---- lifecycle API used by app/desktop.py ----
+  // ---------- soft dot sprites (white, grey, faint violet) ----------
+  function sprite(r, g, b) {
+    const s = document.createElement("canvas"); s.width = s.height = 32;
+    const c = s.getContext("2d");
+    const grd = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grd.addColorStop(0, `rgba(${r},${g},${b},1)`);
+    grd.addColorStop(0.28, `rgba(${r},${g},${b},.85)`);
+    grd.addColorStop(0.6, `rgba(${r},${g},${b},.12)`);
+    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    c.fillStyle = grd; c.fillRect(0, 0, 32, 32);
+    return s;
+  }
+  const SPRITES = [sprite(255, 255, 255), sprite(196, 196, 204), sprite(196, 178, 255), sprite(160, 132, 240)];
+
+  // ---------- particles ----------
+  // Three ribbons; each particle has (u along, v across) on its ribbon.
+  const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+  const N_RIBBON = small ? 1400 : 2300;
+  const RIBBONS = [
+    { amp: .2, k: 1.3, speed: .32, twist: 2.6, width: .24, y: 0.0, phase: 0.0, z: 0 },
+    { amp: .15, k: 1.75, speed: -.24, twist: -2.1, width: .17, y: .035, phase: 2.1, z: .35 },
+    { amp: .11, k: 2.3, speed: .41, twist: 3.2, width: .11, y: -.03, phase: 4.2, z: -.3 },
+  ];
+  const P = [];
+  for (let r = 0; r < RIBBONS.length; r++) {
+    const n = Math.round(N_RIBBON * [0.48, 0.32, 0.2][r]);
+    const cols = Math.round(Math.sqrt(n * 14)), rows = Math.max(3, Math.round(n / cols));
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const tint = Math.random();
+      P.push({
+        r, u: (i + Math.random() * 0.12) / cols, v: (j + Math.random() * 0.1) / rows - 0.5, // near-grid: rows read as dotted threads
+        size: 0.55 + Math.random() ** 3 * 1.6,
+        glow: 0.45 + Math.random() * 0.55,
+        sprite: tint < 0.72 ? 0 : tint < 0.88 ? 1 : tint < 0.96 ? 2 : 3,
+        drift: Math.random() * Math.PI * 2,
+        target: -1, delay: 0, x: 0, y: 0, s: 1, a: 0,
+      });
+    }
+  }
+
+  // ---------- the symbol: same artwork as favicon.svg (24×24 tile, five bars) ----------
+  const BARS = [[4, 9, 6], [7.5, 6, 12], [11, 4, 16], [14.5, 7, 10], [18, 8.5, 7]]; // x, y, height (width 2)
+  let T = []; // target points in symbol space (0..24), with the bar they belong to
+  function buildTargets() {
+    T = [];
+    // tile outline (rounded square, rx 6), evenly spaced dots
+    const perim = [];
+    const R = 6, a = 0.5, b = 23.5;
+    for (let k = 0; k < 360; k++) {
+      const t = k / 360 * 4;
+      const side = Math.floor(t), f = t - side;
+      // walk the rounded rectangle: straight part then corner arc on each side
+      const straight = (b - a - 2 * R), L = straight + Math.PI * R / 2, d = f * L;
+      let x, y;
+      const arc = (cx, cy, ang0, dd) => { const ang = ang0 + dd / R; return [cx + R * Math.cos(ang), cy + R * Math.sin(ang)]; };
+      if (side === 0) { if (d < straight) { x = a + R + d; y = a; } else [x, y] = arc(b - R, a + R, -Math.PI / 2, d - straight); }
+      else if (side === 1) { if (d < straight) { x = b; y = a + R + d; } else [x, y] = arc(b - R, b - R, 0, d - straight); }
+      else if (side === 2) { if (d < straight) { x = b - R - d; y = b; } else [x, y] = arc(a + R, b - R, Math.PI / 2, d - straight); }
+      else { if (d < straight) { x = a; y = b - R - d; } else [x, y] = arc(a + R, a + R, Math.PI, d - straight); }
+      perim.push({ x, y, bar: -1, edge: 1 });
+    }
+    T.push(...perim);
+    // bars: filled with a jittered grid of dots (rounded ends)
+    BARS.forEach(([bx, by, bh], bi) => {
+      // dotted grid inside each bar (3 columns, ~5 dots per unit), slightly jittered
+      for (let yy = by + 0.25; yy <= by + bh - 0.25; yy += 0.2) {
+        for (const cx of [0.45, 1.0, 1.55]) {
+          T.push({ x: bx + cx + (Math.random() - 0.5) * 0.12, y: yy + (Math.random() - 0.5) * 0.08, bar: bi, edge: 0, by, bh });
+        }
+      }
+    });
+    assignTargets();
+  }
+
+  function assignTargets() {
+    // Pick particles for the symbol from all ribbons (mostly the front one), so that "part of"
+    // the waves converge while the rest keeps flowing. Delay = farther particles leave later.
+    P.forEach((p) => { p.target = -1; });
+    const pool = P.map((p, i) => i).sort(() => Math.random() - 0.5);
+    let k = 0;
+    for (const i of pool) {
+      if (k >= T.length) break;
+      if (P[i].r === 2 && Math.random() < 0.6) continue;
+      P[i].target = k++;
+      P[i].delay = Math.random() * 0.45;
+    }
+  }
+
+  // ---------- 3D ribbon position + perspective projection ----------
+  const FOCAL = 1.6;
+  function ribbonPoint(p, t, out) {
+    const R = RIBBONS[p.r];
+    const u = p.u * 2 - 1; // -1..1 across the screen
+    const env = Math.cos(u * Math.PI / 2) ** 0.6; // calmer at the edges
+    const theta = R.k * u * Math.PI + t * R.speed + R.phase;
+    const cy = Math.sin(theta) * R.amp * env + R.y;
+    const phi = u * R.twist + t * 0.35 + R.phase; // ribbon twists along its length
+    const w = p.v * R.width * (0.55 + 0.45 * env);
+    let x = u * 1.25;
+    let y = cy + w * Math.cos(phi);
+    let z = R.z * 0.4 + w * Math.sin(phi) * 3 + Math.cos(theta * 0.7) * 0.12;
+    // tiny individual drift = scattering / regrouping
+    y += Math.sin(t * 0.9 + p.drift) * 0.004; x += Math.cos(t * 0.7 + p.drift) * 0.004;
+    const s = FOCAL / (FOCAL + z + 0.6);
+    const scale = Math.min(W, H * 1.7) * 0.5;
+    out.x = W / 2 + x * scale * s;
+    out.y = H * 0.47 + y * scale * s * 1.25;
+    out.s = s;
+    out.depth = z;
+  }
+
+  const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  const easeOut = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+
+  // ---------- state ----------
+  const started = performance.now();
+  let leaving = 0, ripple = null, captionShown = false;
+
+  function morphAmount(t) {
+    // 0 = waves, 1 = symbol; per-particle delay applied later.
+    if (t < WAVES) return { phase: "waves", m: 0 };
+    const c = (t - WAVES) % CYCLE;
+    if (c < CONVERGE) return { phase: "converge", m: c / CONVERGE };
+    if (c < CONVERGE + HOLD) return { phase: "hold", m: 1 };
+    if (c < CONVERGE + HOLD + DISSOLVE) return { phase: "dissolve", m: 1 - (c - CONVERGE - HOLD) / DISSOLVE };
+    return { phase: "waves", m: 0 };
+  }
+
+  const tmp = { x: 0, y: 0, s: 1, depth: 0 };
+  function frame(now) {
+    const t = (now - started) / 1000;
+    const { phase, m } = morphAmount(t);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#050505";
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+
+    const sym = logoSize / 24;
+    const ox = logoCx - 12 * sym, oy = logoCy - 12 * sym;
+    const leaveK = leaving ? Math.min(1, (now - leaving) / 900) : 0;
+
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      ribbonPoint(p, t, tmp);
+      let x = tmp.x, y = tmp.y;
+      let size = p.size * (0.6 + tmp.s * 1.1);
+      // depth: farther = dimmer and smaller (no hard edges)
+      let alpha = p.glow * Math.min(1, Math.max(0.08, 0.35 + tmp.s * 0.75));
+      if (p.target >= 0) {
+        // stagger: each particle starts and ends its trip at its own moment
+        const local = (m - p.delay * (phase === "dissolve" ? 0.6 : 1)) / (1 - p.delay * 0.6);
+        const k = phase === "dissolve" ? ease(local) : easeOut(local);
+        if (k > 0) {
+          const q = T[p.target];
+          let tx = q.x, ty = q.y;
+          if (q.bar >= 0) {
+            // bars breathe around their centre once the symbol is formed
+            const c = q.by + q.bh / 2;
+            const amp = 1 + Math.sin(t * (1.6 + q.bar * 0.37) + q.bar) * 0.09 * k;
+            ty = c + (ty - c) * amp;
+          }
+          tx = ox + tx * sym + Math.sin(t * 2 + p.drift) * 0.6;
+          ty = oy + ty * sym + Math.cos(t * 1.7 + p.drift) * 0.6;
+          // curved path: bend the trip sideways so it doesn't look linear
+          const bend = Math.sin(k * Math.PI) * (p.drift - Math.PI) * 8;
+          x = x + (tx - x) * k + bend;
+          y = y + (ty - y) * k - Math.abs(bend) * 0.3;
+          size = size + ((q.edge ? 0.95 : 1.05) - size) * k;
+          alpha = alpha + ((q.edge ? 0.5 : 0.9) - alpha) * k;
+        }
+      } else if (m > 0) {
+        alpha *= 1 - m * 0.55; // the ribbons step back while the symbol is shown
+      }
+      if (ripple) {
+        const d = Math.hypot(x - ripple.x, y - ripple.y), r = (now - ripple.t) / 1000 * 900;
+        const band = Math.exp(-((d - r) ** 2) / 1800);
+        if (band > 0.02) { const ang = Math.atan2(y - ripple.y, x - ripple.x); x += Math.cos(ang) * band * 14; y += Math.sin(ang) * band * 14; alpha += band * 0.35; }
+      }
+      if (leaveK > 0) {
+        const ang = Math.atan2(y - H / 2, x - W / 2);
+        x += Math.cos(ang) * leaveK * leaveK * 120; y += Math.sin(ang) * leaveK * leaveK * 120;
+        alpha *= 1 - leaveK;
+      }
+      if (alpha <= 0.01) continue;
+      ctx.globalAlpha = Math.min(1, alpha);
+      const d = size * 4.2; // sprite drawn larger than the dot: soft halo, very low
+      ctx.drawImage(SPRITES[p.sprite], x - d / 2, y - d / 2, d, d);
+    }
+    ctx.globalAlpha = 1;
+    if (ripple && now - ripple.t > 1400) ripple = null;
+
+    // caption follows the symbol: shows when it's formed, stays afterwards
+    if (!captionShown && (phase === "hold" || (phase === "converge" && m > 0.7))) {
+      captionShown = true;
+      nameEl.classList.remove("hidden-spacing");
+      nameEl.classList.add("show");
+      statusEl.classList.add("show");
+    }
+    if (!done) requestAnimationFrame(frame);
+  }
+
+  let done = false;
+  window.addEventListener("resize", resize);
+  resize();
+  requestAnimationFrame(frame);
+
+  // ---------- interaction ----------
+  function poke(x, y) { if (!leaving) ripple = { x, y, t: performance.now() }; }
+  cv.addEventListener("pointerdown", (e) => poke(e.clientX, e.clientY));
+  cv.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); poke(logoCx, logoCy); } });
+
+  // ---------- lifecycle API used by app/desktop.py ----------
   window.TR = {
     done: false,
-    status(text) { document.getElementById("status").textContent = text; },
+    status(text) { statusEl.textContent = text; },
     ready() {
       if (this._readyCalled) return;
       this._readyCalled = true;
-      const wait = Math.max(0, INTRO_MS - (performance.now() - started)); // let the intro finish, nothing more
+      // Leave once the symbol has formed at least once (the brand moment), then scatter.
+      const wait = Math.max(0, FORMED_AT * 1000 + 500 - (performance.now() - started));
       setTimeout(() => {
+        leaving = performance.now();
         stage.classList.add("leaving");
-        const onEnd = (e) => { if (e.target === stage) { this.done = true; stage.removeEventListener("animationend", onEnd); } };
-        stage.addEventListener("animationend", onEnd);
-        setTimeout(() => { this.done = true; }, 900); // safety net
+        setTimeout(() => { done = true; this.done = true; }, 800);
       }, wait);
     },
   };
