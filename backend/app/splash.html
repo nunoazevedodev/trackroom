@@ -59,6 +59,8 @@
 </main>
 
 <script>
+  // seeded random: the app page rebuilds exactly the same particles for a seamless hand-off
+  Math.random = (() => { let a = 0x7ac0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 (() => {
   const cv = document.getElementById("c");
   const ctx = cv.getContext("2d");
@@ -66,6 +68,7 @@
   const statusEl = document.getElementById("status");
   const caption = document.getElementById("caption");
   const stage = document.getElementById("stage");
+  addEventListener("message", (e) => { if (e.data === "leave") window.TR.leave(); });
 
   // ---------- timeline (seconds) ----------
   // 0–0.7 s black · 0.7–1.5 s dots appear, scattered · 1.5–3.3 s they organise into the waves
@@ -220,7 +223,7 @@
 
   // ---------- state ----------
   // resumed by the app for the hand-off: start on the formed symbol, waves still flowing
-  const started = performance.now() - (window.__TR_RESUME ? (FORMED_AT + 0.3) * 1000 : 0);
+  const started = performance.now() - (window.__TR_RESUME ? window.__TR_RESUME * 1000 : 0); // resume at the same moment
   let leaving = 0, ripple = null, captionShown = false;
 
   function morphAmount(t) {
@@ -242,7 +245,7 @@
 
     const sym = logoSize / 24;
     const ox = logoCx - 12 * sym, oy = logoCy - 12 * sym;
-    const leaveK = leaving ? Math.min(1, (now - leaving) / 900) : 0;
+    const leaveK = leaving ? Math.min(1, (now - leaving) / 2000) : 0;
 
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
@@ -295,7 +298,13 @@
         if (band > 0.02) { const ang = Math.atan2(y - ripple.y, x - ripple.x); x += Math.cos(ang) * band * 14; y += Math.sin(ang) * band * 14; alpha += band * 0.35; }
       }
       if (leaveK > 0) {
-        alpha *= 1 - leaveK; // the symbol stays in place and simply fades with the screen
+        // release: each dot lets go at its own moment and drifts away like dust, slowly fading,
+        // while the interface comes up underneath
+        const own = Math.min(1, Math.max(0, (leaveK - p.delay * 0.9) / 0.6));
+        const e = own * own * (3 - 2 * own);
+        x += (x - W / 2) * 0.18 * e + Math.sin(p.drift * 5) * 26 * e;
+        y += (y - H * 0.46) * 0.12 * e - 34 * e;
+        alpha *= 1 - e;
       }
       if (alpha <= 0.01) continue;
       ctx.globalAlpha = Math.min(1, alpha);
@@ -329,6 +338,8 @@
   window.TR = {
     done: false,
     status(text) { statusEl.textContent = text; },
+    t() { return (performance.now() - started) / 1000; },
+    leave() { if (!leaving) { leaving = performance.now(); caption.style.transition = 'opacity 1s ease, transform 1.4s cubic-bezier(.16,1,.3,1), filter 1s ease'; caption.style.opacity = '0'; caption.style.transform = 'translateY(-8px)'; caption.style.filter = 'blur(3px)'; } },
     ready() {
       if (this._readyCalled) return;
       this._readyCalled = true;

@@ -1,18 +1,20 @@
-// Desktop opening -> app hand-off. The splash ends on the particle symbol over the particle waves;
-// the app page opens with that same scene on top (the splash resumed at its final frame, live)
-// and dissolves into the library: the particle scene fades and blurs away while the interface
-// settles in (slight zoom/blur -> sharp, panels rising one after another).
+// Desktop opening -> app hand-off. The app page continues the very same particle scene (same
+// seeded particles, resumed at the same moment) on top of the library; then the dots let go one by
+// one and drift away like dust while the interface rises into focus underneath.
 export function playIntro() {
   const url = new URL(location.href);
-  if (url.searchParams.get("intro") !== "1") return;
+  const t = Number(url.searchParams.get("intro"));
+  if (!url.searchParams.has("intro")) return;
   url.searchParams.delete("intro");
   history.replaceState(null, "", url.pathname + url.search + url.hash);
+  const t0 = performance.now();
 
   const ov = document.createElement("iframe");
   ov.className = "intro-ov";
   ov.setAttribute("aria-hidden", "true");
   ov.tabIndex = -1;
-  ov.src = "/api/intro";
+  // + time already spent loading this page, so the scene picks up where the splash left it
+  ov.src = `/api/intro?t=${((isFinite(t) && t > 0 ? t : 6) + 0.15).toFixed(2)}`;
   document.body.appendChild(ov);
   document.documentElement.classList.add("intro-in");
 
@@ -20,16 +22,14 @@ export function playIntro() {
   const go = () => {
     if (started) return;
     started = true;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      ov.classList.add("play");
-      document.documentElement.classList.add("intro-play");
-      setTimeout(() => {
-        ov.remove();
-        document.documentElement.classList.remove("intro-in", "intro-play");
-      }, 2300);
-    }));
+    ov.contentWindow?.postMessage("leave", "*");
+    ov.classList.add("play");
+    document.documentElement.classList.add("intro-play");
+    setTimeout(() => {
+      ov.remove();
+      document.documentElement.classList.remove("intro-in", "intro-play");
+    }, 2800);
   };
-  // hold the particle scene a moment once it is up, then dissolve
-  ov.addEventListener("load", () => setTimeout(go, 500));
+  ov.addEventListener("load", () => setTimeout(go, Math.max(150, 450 - (performance.now() - t0))));
   setTimeout(go, 2500); // safety: never keep the app hidden
 }

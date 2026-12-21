@@ -241,7 +241,7 @@ def main() -> None:
                 until = time.monotonic() + 9  # the opening animation lasts ~6.7 s
                 while time.monotonic() < until and not js("!!(window.TR && TR.done)"):
                     time.sleep(0.05)
-                window.load_url(URL + "/?intro=1")
+                window.load_url(f"{URL}/?intro={js('window.TR ? TR.t() : 6') or 6:.2f}")
                 return
             if server is not None and (server.error or not server.is_alive()):
                 break
