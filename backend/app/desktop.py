@@ -235,7 +235,7 @@ def main() -> None:
             if healthy():
                 # Let the splash finish its intro (if still running) and fade out, then swap.
                 js("window.TR && TR.ready()")
-                until = time.monotonic() + 3
+                until = time.monotonic() + 9  # the opening animation lasts ~6.7 s
                 while time.monotonic() < until and not js("!!(window.TR && TR.done)"):
                     time.sleep(0.05)
                 window.load_url(URL)
