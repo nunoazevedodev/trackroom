@@ -9,9 +9,8 @@
     waves     three twisting ribbons of particles drift in depth, like a 3D spectrogram
     converge  part of the particles leave the ribbons, each with its own delay and curve
     logo      they settle into the Track Room symbol (tile + five bars); the bars breathe
-    dissolve  the symbol breaks back into particles that rejoin the ribbons
-  The cycle repeats while the server is loading. TR.ready() (from Python) waits until the
-  symbol has been shown once, then the particles scatter and the screen fades (TR.done).
+  The symbol then stays (the remaining wave particles fade out) until TR.ready() (from Python),
+  which waits until it has formed, then the screen fades (TR.done).
   Interaction: click / Enter = a ripple through the particles.
 -->
 <head>
@@ -71,10 +70,6 @@
   // ---------- timeline (seconds) ----------
   const WAVES = 1.5;     // ribbons only
   const CONVERGE = 1.7;  // particles travel to the symbol
-  const HOLD = 1.6;      // symbol shown
-  const DISSOLVE = 1.6;  // back to the ribbons
-  const IDLE_WAVES = 2.2;
-  const CYCLE = CONVERGE + HOLD + DISSOLVE + IDLE_WAVES;
   const FORMED_AT = WAVES + CONVERGE * 0.85; // ready() may leave after this
 
   // ---------- sizing ----------
@@ -103,7 +98,7 @@
     c.fillStyle = grd; c.fillRect(0, 0, 32, 32);
     return s;
   }
-  const SPRITES = [sprite(255, 255, 255), sprite(196, 196, 204), sprite(196, 178, 255), sprite(160, 132, 240)];
+  const SPRITES = [sprite(255, 255, 255), sprite(214, 214, 214), sprite(170, 170, 170)]; // white palette only
 
   // ---------- particles ----------
   // Three ribbons; each particle has (u along, v across) on its ribbon.
@@ -124,7 +119,7 @@
         r, u: (i + Math.random() * 0.12) / cols, v: (j + Math.random() * 0.1) / rows - 0.5, // near-grid: rows read as dotted threads
         size: 0.55 + Math.random() ** 3 * 1.6,
         glow: 0.45 + Math.random() * 0.55,
-        sprite: tint < 0.72 ? 0 : tint < 0.88 ? 1 : tint < 0.96 ? 2 : 3,
+        sprite: tint < 0.7 ? 0 : tint < 0.9 ? 1 : 2,
         drift: Math.random() * Math.PI * 2,
         target: -1, delay: 0, x: 0, y: 0, s: 1, a: 0,
       });
@@ -210,13 +205,11 @@
   let leaving = 0, ripple = null, captionShown = false;
 
   function morphAmount(t) {
-    // 0 = waves, 1 = symbol; per-particle delay applied later.
+    // 0 = waves, 1 = symbol; per-particle delay applied later. Once formed, the symbol stays.
     if (t < WAVES) return { phase: "waves", m: 0 };
-    const c = (t - WAVES) % CYCLE;
+    const c = t - WAVES;
     if (c < CONVERGE) return { phase: "converge", m: c / CONVERGE };
-    if (c < CONVERGE + HOLD) return { phase: "hold", m: 1 };
-    if (c < CONVERGE + HOLD + DISSOLVE) return { phase: "dissolve", m: 1 - (c - CONVERGE - HOLD) / DISSOLVE };
-    return { phase: "waves", m: 0 };
+    return { phase: "hold", m: 1 };
   }
 
   const tmp = { x: 0, y: 0, s: 1, depth: 0 };
@@ -262,7 +255,7 @@
           alpha = alpha + ((q.edge ? 0.5 : 0.9) - alpha) * k;
         }
       } else if (m > 0) {
-        alpha *= 1 - m * 0.55; // the ribbons step back while the symbol is shown
+        alpha *= 1 - ease(m); // the rest of the waves fade away: only the symbol remains
       }
       if (ripple) {
         const d = Math.hypot(x - ripple.x, y - ripple.y), r = (now - ripple.t) / 1000 * 900;
@@ -270,9 +263,7 @@
         if (band > 0.02) { const ang = Math.atan2(y - ripple.y, x - ripple.x); x += Math.cos(ang) * band * 14; y += Math.sin(ang) * band * 14; alpha += band * 0.35; }
       }
       if (leaveK > 0) {
-        const ang = Math.atan2(y - H / 2, x - W / 2);
-        x += Math.cos(ang) * leaveK * leaveK * 120; y += Math.sin(ang) * leaveK * leaveK * 120;
-        alpha *= 1 - leaveK;
+        alpha *= 1 - leaveK; // the symbol stays in place and simply fades with the screen
       }
       if (alpha <= 0.01) continue;
       ctx.globalAlpha = Math.min(1, alpha);
