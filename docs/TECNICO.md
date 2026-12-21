@@ -232,10 +232,16 @@ tela; as faixas encolhem ao lado). Nele:
   3. um DTW de subsequência casa as duas com a regra "1 tempo da partitura = 1 batida", podendo
      pular trechos (introdução, partes a mais ou a menos) com penalidade, e testando a grade da
      gravação em ½×, 1× e 2× (quando o detector pegou metade/dobro do pulso) — escolhe a de menor custo.
+  4. **a tablatura começa no começo da música**: o DTW é global (não por subsequência) e há um
+     custo crescente para se afastar da diagonal "primeira nota da tab = primeiro ataque da
+     gravação", então um riff que se repete (intro = refrão) não puxa a sincronia para uma
+     repetição posterior; a grade de batidas é prolongada até 0:00 e até o fim (o detector costuma
+     começar tarde em introduções baixas — na Rape Me só achava batidas a partir de 28 s).
   O resultado são âncoras (tempo da partitura → tempo da gravação) em cada tempo, guardadas em
   `tabfiles/<id>.sync.json`. No painel só sobram o ajuste fino (±20 ms) e "Refazer".
   Medido (ataque médio da gravação onde caem as notas; 1,0 = acaso): Rock You Like A Hurricane
-  2,30 contra 2,14 do método antigo, melhor em todos os trechos de 30 s; Them Bones 1,52 contra 1,32.
+  2,33 contra 2,14 do método antigo (início em 0,3 s em vez de 4,8 s); Rape Me 1,79 contra 1,56
+  (primeira nota em 2,6 s em vez de 29 s); Them Bones 1,54 contra 1,32.
   Testei e descartei: DTW quadro a quadro (pior, 1,90), passos livres de 2:1 (comprimia a música,
   1,78) e refinamento por ataques compasso a compasso (sem ganho) — ficou desligado.
 - **Limite:** a sincronia só é tão boa quanto o arquivo. Tablaturas incompletas ou com ritmo

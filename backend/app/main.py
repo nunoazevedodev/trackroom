@@ -529,7 +529,7 @@ def align_tabfile(song_id: str, fid: str, body: AlignBody) -> dict[str, Any]:
     beats = (song.get("analysis") or {}).get("beats")
     try:
         anchors = tab_align.align_beats(d, song["stems"] or [], body.notes, body.quarters_ms, beats or [],
-                                        eighth=body.unit == "eighth")
+                                        eighth=body.unit == "eighth", duration=song.get("duration"))
         if os.environ.get("TRACKROOM_TAB_REFINE"):  # experimental, off: didn't help in tests
             anchors = tab_align.refine_with_onsets(d, song["stems"] or [], body.notes, anchors)
     except ValueError as e:

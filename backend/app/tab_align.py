@@ -190,15 +190,30 @@ def _norm(f: np.ndarray, rhythm_w: float) -> np.ndarray:
     return np.vstack([ch, rhythm_w * rh]) / np.sqrt(1 + rhythm_w ** 2)
 
 
+def extend_beats(b: np.ndarray, duration: float | None) -> np.ndarray:
+    """The beat tracker often starts late (quiet intro) or stops early (fade-out). Extend the
+    grid back to 0:00 and forward to the end at the local period, so the tab can be placed there."""
+    if len(b) < 8:
+        return b
+    head = float(np.median(np.diff(b[:9])))
+    tail = float(np.median(np.diff(b[-9:])))
+    before = np.arange(b[0] - head, -1e-6, -head)[::-1] if head > 0 else np.array([])
+    after = np.array([])
+    if duration and tail > 0 and b[-1] + tail < duration:
+        after = np.arange(b[-1] + tail, duration, tail)
+    return np.concatenate([before, b, after])
+
+
 def align_beats(song_dir: Path, stems: list[str], notes: list[tuple[float, float, int]],
-                quarters_ms: list[float], beats: list[float], eighth: bool = False) -> list[tuple[float, float]]:
+                quarters_ms: list[float], beats: list[float], eighth: bool = False,
+                duration: float | None = None) -> list[tuple[float, float]]:
     import librosa
 
     if len(notes) < 16:
         raise ValueError("A tablatura tem poucas notas para sincronizar automaticamente.")
     if not beats or len(beats) < 16:
         raise ValueError("As batidas da música não foram detectadas.")
-    b0 = np.asarray(beats, float)
+    b0 = extend_beats(np.asarray(beats, float), duration)
     q = np.asarray(quarters_ms, float)
     sf_raw = _score_beat_features(notes, q)
     S = _norm(sf_raw, 0.8)
@@ -219,12 +234,27 @@ def align_beats(song_dir: Path, stems: list[str], notes: list[tuple[float, float
             b = np.append(b, b0[-1])
         if len(b) < 16:
             continue
-        A = _norm(_audio_beat_features(song_dir, stems, b), 0.8)
+        A_raw = _audio_beat_features(song_dir, stems, b)
+        A = _norm(A_raw, 0.8)
         C = 1.0 - S.T @ A
         C[empty, :] = 0.55
-        D, wp = librosa.sequence.dtw(C=C, subseq=True, step_sizes_sigma=steps,
-                                     weights_add=np.array([0.0, 0.45, 0.45]), weights_mul=np.array([1.0, 1.0, 1.0]))
-        cost = float(D[-1, :].min()) / len(q)
+        # Prior: the tab plays from the start of the song in order. Expected beat for score unit i
+        # is i + offset, where offset lines up the tab's first note with the recording's first
+        # attack. Staying near that diagonal is free; drifting away costs more and more, so a
+        # repeated riff (intro = chorus) can't pull the alignment to a later repetition.
+        first_q = int(np.argmax(~empty)) if (~empty).any() else 0
+        energy = A_raw[12:].sum(0)
+        first_b = int(np.argmax(energy > 0.35 * np.percentile(energy, 90))) if len(energy) else 0
+        off = first_b - first_q
+        ii, jj = np.meshgrid(np.arange(C.shape[0]), np.arange(C.shape[1]), indexing="ij")
+        dev = np.abs(jj - ii - off)
+        C = C + 0.35 * np.clip((dev - 6) / 24.0, 0, 1)
+        # Global (not subsequence) DTW: the tab starts at the start of the song and ends at its
+        # end. A subsequence search could lock onto a LATER repetition of a pattern that also
+        # opens the song (intro riff = chorus riff). Intros/outros are covered by the skip steps.
+        D, wp = librosa.sequence.dtw(C=C, subseq=False, step_sizes_sigma=steps,
+                                     weights_add=np.array([0.0, 0.8, 0.8]), weights_mul=np.array([1.0, 1.0, 1.0]))
+        cost = float(D[-1, -1]) / (len(q) + len(b))
         log.info("tab alignment grid x%s (%s): cost %.3f", ratio, "eighth" if eighth else "quarter", cost)
         if best is None or cost < best[0]:
             best = (cost, b, wp[::-1])
@@ -237,6 +267,9 @@ def align_beats(song_dir: Path, stems: list[str], notes: list[tuple[float, float
     for i, j in zip(qi, bi):
         if np.isnan(beat_idx[i]):
             beat_idx[i] = j
+    # Quarter 0 waits through the recording's intro (audio beats skipped before the tab starts):
+    # it belongs to the last of those beats, not to beat 0.
+    beat_idx[0] = bi[qi == 0].max()
     valid = ~np.isnan(beat_idx)
     beat_idx = np.interp(np.arange(len(q)), np.flatnonzero(valid), beat_idx[valid])
     last_q = np.flatnonzero(valid).max()

@@ -24,3 +24,12 @@ def test_tabfile_roundtrip():
         assert p.json()["start_beat"] == 4 and p.json()["track"] == 1
         assert c.delete(f"/api/songs/tabsong01/tabfiles/{fid}").status_code == 200
         assert c.get("/api/songs/tabsong01/tabfiles").json() == []
+
+
+def test_extend_beats_reaches_song_start_and_end():
+    import numpy as np
+    from app.tab_align import extend_beats
+    b = 28.0 + np.arange(40) * 0.5
+    e = extend_beats(b, 60.0)
+    assert e[0] < 0.5 and e[0] >= 0 and abs(e[-1] - 59.5) < 0.51
+    assert np.allclose(np.diff(e), 0.5)
