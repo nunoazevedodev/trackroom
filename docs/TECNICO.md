@@ -237,11 +237,18 @@ tela; as faixas encolhem ao lado). Nele:
      gravação", então um riff que se repete (intro = refrão) não puxa a sincronia para uma
      repetição posterior; a grade de batidas é prolongada até 0:00 e até o fim (o detector costuma
      começar tarde em introduções baixas — na Rape Me só achava batidas a partir de 28 s).
+  5. **pausas antes da primeira nota**: podem cair antes de 0:00 (a gravação já começa no riff, como
+     Highway to Hell) ou a gravação pode abrir com algo que a tab não escreve (a contagem abafada da
+     Rape Me). O app testa as duas leituras e fica com a que põe as notas certas sobre os ataques;
+  6. **andamento da introdução**: antes da primeira batida detectada a grade é um palpite. Ela é
+     esticada em trechos de ~7 s até as notas caírem nos ataques, só se a introdução melhorar.
   O resultado são âncoras (tempo da partitura → tempo da gravação) em cada tempo, guardadas em
   `tabfiles/<id>.sync.json`. No painel só sobram o ajuste fino (±20 ms) e "Refazer".
   Medido (ataque médio da gravação onde caem as notas; 1,0 = acaso): Rock You Like A Hurricane
   2,33 contra 2,14 do método antigo (início em 0,3 s em vez de 4,8 s); Rape Me 1,79 contra 1,56
   (primeira nota em 2,6 s em vez de 29 s); Them Bones 1,54 contra 1,32.
+  Passos 5 e 6, nas 23 tabs da biblioteca (primeiros 12 s): média de 2,83 para 3,45; 9 melhoraram e
+  nenhuma piorou. Em Highway to Hell o erro nos primeiros acordes caiu de até 1,1 s para 0,07 s.
   Testei e descartei: DTW quadro a quadro (pior, 1,90), passos livres de 2:1 (comprimia a música,
   1,78) e refinamento por ataques compasso a compasso (sem ganho) — ficou desligado.
 - **Limite:** a sincronia só é tão boa quanto o arquivo. Tablaturas incompletas ou com ritmo

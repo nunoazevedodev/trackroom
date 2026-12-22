@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audioToScore, barsFromTicks, beatIndexAt, beatTime, buildSyncMap, scoreToAudio } from "./scoreSync";
+import { audioToScore, barsFromTicks, beatIndexAt, beatTime, buildSyncMap, mapFromAnchors, scoreToAudio } from "./scoreSync";
 
 // Score: 4 bars of 4/4 at 120 BPM → 2000 ms per bar.
 const bars = barsFromTicks([0, 1, 2, 3].map((i) => ({ start: i * 3840, end: (i + 1) * 3840, tempo: 120, tempoChanges: [] })));
@@ -39,5 +39,12 @@ describe("scoreSync", () => {
     const m = buildSyncMap(bars, beats, { start_beat: 0, beat_ratio: 1, offset_ms: 0 });
     expect(audioToScore(m, 0)).toBe(0);
     expect(audioToScore(m, 999)).toBeCloseTo(8000);
+  });
+
+  it("starts mid-score when the opening rests fall before the recording", () => {
+    const m = mapFromAnchors([[0, -3], [3000, 0], [6000, 3]], 0);
+    expect(audioToScore(m, 0)).toBeCloseTo(3000);
+    expect(audioToScore(m, 1.5)).toBeCloseTo(4500);
+    expect(scoreToAudio(m, 1000)).toBe(0); // clicking a rest before 0:00 goes to the start
   });
 });
