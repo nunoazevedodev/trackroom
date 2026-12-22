@@ -92,8 +92,9 @@ export default function TabPanel(p: Props) {
 
   const onTracks = (names: string[]) => {
     setTracks(names);
-    // New file: if it's linked to a stem, show the matching track.
-    if (file && file.stem && file.track === 0) {
+    // New file: if it's linked to a stem, show the matching track. Files already synced once keep
+    // the saved track (track 0 is a valid choice, not "unset").
+    if (file && !file.aligned && file.stem && file.track === 0) {
       const g = guessTrack(names, file.stem);
       if (g !== null && g !== file.track) patch({ track: g });
     }

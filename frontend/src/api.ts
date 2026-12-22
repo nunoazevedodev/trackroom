@@ -61,6 +61,8 @@ export interface TabFile {
   /** Detected beats per quarter note of the file. */
   beat_ratio: number;
   offset_ms: number;
+  /** Synced to the recording at least once (from the file list). */
+  aligned?: boolean;
 }
 
 export interface TabEvent { t: number; d: number; n: [number, number][] }
