@@ -86,6 +86,10 @@ export default function AlphaTabView(p: Props) {
   // Create the alphaTab instance once per file.
   useEffect(() => {
     const host = hostRef.current!;
+    let lastPointer = -Infinity;
+    const onPointer = () => { lastPointer = performance.now(); };
+    host.addEventListener("pointerdown", onPointer, true);
+    host.addEventListener("pointerup", onPointer, true);
     const settings = new alphaTab.Settings();
     settings.fillFromJson({
       core: { logLevel: "warning", includeNoteBounds: true, fontDirectory: "/font/" },
@@ -144,6 +148,9 @@ export default function AlphaTabView(p: Props) {
           masterVolume: 1,
           // A click on a note in the tab: jump the app's player there.
           seekTo(ms: number) {
+            // alphaTab also "seeks" by itself (to the start, when a score loads or the track changes):
+            // only a real click in the tab may move the song.
+            if (performance.now() - lastPointer > 600) return;
             if (mapRef.current) props.current.onSeek(scoreToAudio(mapRef.current, ms));
           },
           play() { /* the app's player is the master clock */ },
@@ -185,6 +192,8 @@ export default function AlphaTabView(p: Props) {
       .catch((e) => alive && props.current.onError(`Não foi possível carregar o arquivo: ${(e as Error).message}`));
     return () => {
       alive = false;
+      host.removeEventListener("pointerdown", onPointer, true);
+      host.removeEventListener("pointerup", onPointer, true);
       api.destroy();
       apiRef.current = null;
       scoreRef.current = null;
